@@ -287,6 +287,22 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         }
     }
 
+    // Jomoj: Android 14+ ContextImpl.bindServiceCommon always calls bindServiceInstance
+    // (caller, token, service, resolvedType, connection, long flags, instanceName, callingPackage, userId).
+    // Without this hook the clone's own services were bound against the real system and refused
+    // ("Not allowed to bind to service"), crashing Facebook and Messenger on start.
+    @ProxyMethod("bindServiceInstance")
+    public static class BindServiceInstance extends BindService {
+        @Override
+        protected Object beforeHook(Object who, Method method, Object[] args) throws Throwable {
+            // instanceName
+            if (args.length > 6 && args[6] instanceof String) {
+                args[6] = null;
+            }
+            return super.beforeHook(who, method, args);
+        }
+    }
+
     @ProxyMethod("unbindService")
     public static class UnbindService extends MethodHook {
 

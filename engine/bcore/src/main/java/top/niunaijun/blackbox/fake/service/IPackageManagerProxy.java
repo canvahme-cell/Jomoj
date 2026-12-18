@@ -272,9 +272,23 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             Intent intent = MethodParameterUtils.getFirstParam(args, Intent.class);
             String type = MethodParameterUtils.getFirstParam(args, String.class);
-            Integer flags = MethodParameterUtils.getFirstParam(args, Integer.class);
+            // Jomoj: flags are long on Android 13+; never unbox a null Integer.
+            Object flagsArg = MethodParameterUtils.getFirstParam(args, Long.class);
+            if (flagsArg == null) flagsArg = MethodParameterUtils.getFirstParam(args, Integer.class);
+            int flags = MethodParameterUtils.toInt(flagsArg);
             List<ResolveInfo> resolves = BlackBoxCore.getBPackageManager().queryBroadcastReceivers(intent, flags, type, BActivityThread.getUserId());
-            Slog.d(TAG, "queryIntentReceivers: " + resolves);
+            // Jomoj: drop entries without a component. ResolveInfo.toString()/getComponentInfo()
+            // throw "Missing ComponentInfo!" for them, which crashed WhatsApp's init worker
+            // (the old debug log here called toString on the whole list).
+            if (resolves != null) {
+                java.util.Iterator<ResolveInfo> it = resolves.iterator();
+                while (it.hasNext()) {
+                    ResolveInfo r = it.next();
+                    if (r == null || (r.activityInfo == null && r.serviceInfo == null && r.providerInfo == null)) {
+                        it.remove();
+                    }
+                }
+            }
 
             // http://androidxref.com/7.0.0_r1/xref/frameworks/base/core/java/android/app/ApplicationPackageManager.java#872
             if (BuildCompat.isN()) {
