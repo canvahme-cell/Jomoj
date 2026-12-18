@@ -158,8 +158,15 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (packageInfo != null) {
                 return packageInfo;
             }
-            if (packageName != null && packageName.equals(BActivityThread.getAppPackageName())) {
-                android.util.Log.w("JomojHook", "getPackageInfo(" + packageName + ", 0x" + Integer.toHexString(flag) + ") returned null for the clone itself");
+            if (packageName != null && BlackBoxCore.get().isInstalled(packageName, BActivityThread.getUserId())) {
+                // Jomoj: the engine's reply is too big for one binder transaction when a large app
+                // (Messenger: hundreds of components with meta-data) asks for its components, and it
+                // arrives as null. Build it in this process from the APK instead.
+                packageInfo = localPackageInfo(packageName, flag);
+                if (packageInfo != null) {
+                    return packageInfo;
+                }
+                android.util.Log.w("JomojHook", "getPackageInfo(" + packageName + ", 0x" + Integer.toHexString(flag) + ") returned null for a cloned package");
             }
             if (AppSystemEnv.isOpenPackage(packageName)) {
                 return method.invoke(who, args);
@@ -391,6 +398,43 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             ComponentName cn = MethodParameterUtils.getFirstParam(args, ComponentName.class);
             return cn == null ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : ComponentStateStore.get(cn);
+        }
+    }
+
+    private static final int COMPONENT_FLAGS = PackageManager.GET_ACTIVITIES | PackageManager.GET_RECEIVERS
+            | PackageManager.GET_SERVICES | PackageManager.GET_PROVIDERS;
+    private static final java.util.Map<String, PackageInfo> sLocalInfoCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Jomoj: PackageInfo of a cloned package, parsed locally from its APK (no binder size limit). */
+    static PackageInfo localPackageInfo(String packageName, int flags) {
+        int userId = BActivityThread.getUserId();
+        String key = userId + "/" + packageName + "/" + flags;
+        PackageInfo cached = sLocalInfoCache.get(key);
+        if (cached != null) return cached;
+        try {
+            ApplicationInfo ai = BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, flags & ~COMPONENT_FLAGS, userId);
+            if (ai == null || ai.sourceDir == null) return null;
+            PackageInfo pi = BlackBoxCore.getPackageManager().getPackageArchiveInfo(ai.sourceDir, flags);
+            if (pi == null) return null;
+            pi.applicationInfo = ai;
+            fixComponents(pi.activities, ai);
+            fixComponents(pi.receivers, ai);
+            fixComponents(pi.services, ai);
+            fixComponents(pi.providers, ai);
+            sLocalInfoCache.put(key, pi);
+            return pi;
+        } catch (Throwable t) {
+            android.util.Log.w("JomojHook", "localPackageInfo(" + packageName + ") failed: " + t);
+            return null;
+        }
+    }
+
+    private static void fixComponents(android.content.pm.ComponentInfo[] components, ApplicationInfo ai) {
+        if (components == null) return;
+        for (android.content.pm.ComponentInfo c : components) {
+            if (c == null) continue;
+            c.applicationInfo = ai;
+            if (c.processName == null) c.processName = ai.processName != null ? ai.processName : ai.packageName;
         }
     }
 }
