@@ -8,7 +8,7 @@ private ones in a locked Vault. Kotlin + Jetpack Compose, dark blue/purple desig
 * **Vault** — hide clones, lock with PIN or fingerprint, auto‑lock.
 * **Notifications** — per clone: full / “New message” only / nothing, plus mute.
 
-➡️ Download the latest APK from **[Releases](../../releases)** (Android 10+, 64‑bit).
+➡️ **Download the latest APK:** https://github.com/canvahme-cell/Jomoj/releases/latest (Android 10+, 64‑bit).
 
 Read **[docs/PLAN.md](docs/PLAN.md)** for architecture, roadmap, engine licenses and the honest list of
 limitations (app compatibility, push notifications, account‑ban risk, Play Store policy).
