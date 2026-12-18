@@ -44,10 +44,15 @@ public class IJobServiceProxy extends BinderInvocationStub {
     public static class Schedule extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            JobInfo jobInfo = (JobInfo) args[0];
+            // Jomoj: Android 14+ prepends a (usually null) namespace argument, so
+            // locate the JobInfo by type instead of assuming args[0].
+            int index = indexOfJobInfo(args);
+            if (index < 0) {
+                return method.invoke(who, args);
+            }
             JobInfo proxyJobInfo = BlackBoxCore.getBJobManager()
-                    .schedule(jobInfo);
-            args[0] = proxyJobInfo;
+                    .schedule((JobInfo) args[index]);
+            args[index] = proxyJobInfo;
             return method.invoke(who, args);
         }
     }
@@ -56,8 +61,13 @@ public class IJobServiceProxy extends BinderInvocationStub {
     public static class Cancel extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            args[0] = BlackBoxCore.getBJobManager()
-                    .cancel(BActivityThread.getAppConfig().processName, (Integer) args[0]);
+            // Jomoj: Android 14+ uses cancel(String namespace, int jobId).
+            int index = lastIndexOfInteger(args);
+            if (index < 0) {
+                return method.invoke(who, args);
+            }
+            args[index] = BlackBoxCore.getBJobManager()
+                    .cancel(BActivityThread.getAppConfig().processName, (Integer) args[index]);
             return method.invoke(who, args);
         }
     }
@@ -76,12 +86,33 @@ public class IJobServiceProxy extends BinderInvocationStub {
     public static class Enqueue extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            JobInfo jobInfo = (JobInfo) args[0];
+            // Jomoj: Android 14+ prepends a (usually null) namespace argument, so
+            // locate the JobInfo by type instead of assuming args[0].
+            int index = indexOfJobInfo(args);
+            if (index < 0) {
+                return method.invoke(who, args);
+            }
             JobInfo proxyJobInfo = BlackBoxCore.getBJobManager()
-                    .schedule(jobInfo);
-            args[0] = proxyJobInfo;
+                    .schedule((JobInfo) args[index]);
+            args[index] = proxyJobInfo;
             return method.invoke(who, args);
         }
+    }
+
+    private static int indexOfJobInfo(Object[] args) {
+        if (args == null) return -1;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i] instanceof JobInfo) return i;
+        }
+        return -1;
+    }
+
+    private static int lastIndexOfInteger(Object[] args) {
+        if (args == null) return -1;
+        for (int i = args.length - 1; i >= 0; i--) {
+            if (args[i] instanceof Integer) return i;
+        }
+        return -1;
     }
 
     @Override

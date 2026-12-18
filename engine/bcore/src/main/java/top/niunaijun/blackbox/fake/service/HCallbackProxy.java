@@ -107,14 +107,71 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
     }
 
     private Object getLaunchActivityItem(Object clientTransaction) {
-        List<Object> mActivityCallbacks = BRClientTransaction.get(clientTransaction).mActivityCallbacks();
-
-        for (Object obj : mActivityCallbacks) {
-            if (BRLaunchActivityItem.getRealClass().getName().equals(obj.getClass().getCanonicalName())) {
-                return obj;
+        // Jomoj: Android 15+ keeps the items in mTransactionItems; older
+        // versions use mActivityCallbacks. Check both.
+        String launchItemClass = BRLaunchActivityItem.getRealClass().getName();
+        for (String listName : new String[]{"mTransactionItems", "mActivityCallbacks"}) {
+            Object list = readField(clientTransaction, listName);
+            if (!(list instanceof List)) continue;
+            for (Object obj : (List<?>) list) {
+                if (obj != null && launchItemClass.equals(obj.getClass().getName())) {
+                    return obj;
+                }
             }
         }
         return null;
+    }
+
+    // Jomoj: plain reflection helpers that walk the class hierarchy and
+    // tolerate fields that do not exist on a given Android version.
+    private static java.lang.reflect.Field findField(Class<?> clazz, String name) {
+        while (clazz != null && clazz != Object.class) {
+            try {
+                java.lang.reflect.Field f = clazz.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException ignored) {
+                clazz = clazz.getSuperclass();
+            }
+        }
+        return null;
+    }
+
+    private static Object readField(Object obj, String name) {
+        if (obj == null) return null;
+        try {
+            java.lang.reflect.Field f = findField(obj.getClass(), name);
+            return f == null ? null : f.get(obj);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static boolean writeField(Object obj, String name, Object value) {
+        if (obj == null) return false;
+        try {
+            java.lang.reflect.Field f = findField(obj.getClass(), name);
+            if (f == null) return false;
+            f.set(obj, value);
+            return true;
+        } catch (Throwable t) {
+            Slog.w(TAG, "writeField " + name + " failed: " + t);
+            return false;
+        }
+    }
+
+    private static IBinder getTransactionToken(Object clientTransaction, Object launchItem) {
+        // Jomoj: Android 15+ moved the activity token from ClientTransaction
+        // into each ActivityTransactionItem.
+        Object token = readField(clientTransaction, "mActivityToken");
+        if (token instanceof IBinder) return (IBinder) token;
+        token = readField(launchItem, "mActivityToken");
+        return token instanceof IBinder ? (IBinder) token : null;
+    }
+
+    private static void patchLaunchItem(Object launchItem, Intent intent, ActivityInfo info) {
+        writeField(launchItem, "mIntent", intent);
+        writeField(launchItem, "mInfo", info);
     }
 
     private boolean handleLaunchActivity(Object client) {
@@ -132,8 +189,8 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
         Intent intent;
         IBinder token;
         if (BuildCompat.isPie()) {
-            intent = BRLaunchActivityItem.get(r).mIntent();
-            token = BRClientTransaction.get(client).mActivityToken();
+            intent = (Intent) readField(r, "mIntent");
+            token = getTransactionToken(client, r);
         } else {
             ActivityThreadActivityClientRecordContext clientRecordContext = BRActivityThreadActivityClientRecord.get(r);
             intent = clientRecordContext.intent();
@@ -153,9 +210,7 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
                 intent.setExtrasClassLoader(this.getClass().getClassLoader());
                 ProxyActivityRecord.saveStub(intent, launchIntentForPackage, stubRecord.mActivityInfo, stubRecord.mActivityRecord, stubRecord.mUserId);
                 if (BuildCompat.isPie()) {
-                    LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
-                    launchActivityItemContext._set_mIntent(intent);
-                    launchActivityItemContext._set_mInfo(activityInfo);
+                    patchLaunchItem(r, intent, activityInfo);
                 } else {
                     ActivityThreadActivityClientRecordContext clientRecordContext = BRActivityThreadActivityClientRecord.get(r);
                     clientRecordContext._set_intent(intent);
@@ -170,21 +225,49 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
                 return true;
             }
 
-            int taskId = BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).getTaskForActivity(token, false);
+            int taskId = -1;
+            try {
+                taskId = BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).getTaskForActivity(token, false);
+            } catch (Throwable t) {
+                Slog.w(TAG, "getTaskForActivity failed: " + t);
+            }
+            if (taskId == -1 && BuildCompat.isS()) {
+                // Jomoj: Android 12+ exposes this on ActivityClient.
+                try {
+                    Class<?> ac = Class.forName("android.app.ActivityClient");
+                    Object instance = ac.getMethod("getInstance").invoke(null);
+                    java.lang.reflect.Method m = ac.getDeclaredMethod("getTaskForActivity", IBinder.class, boolean.class);
+                    m.setAccessible(true);
+                    taskId = (Integer) m.invoke(instance, token, false);
+                } catch (Throwable t) {
+                    Slog.w(TAG, "ActivityClient.getTaskForActivity failed: " + t);
+                }
+            }
             BlackBoxCore.getBActivityManager().onActivityCreated(taskId, token, stubRecord.mActivityRecord);
 
             if (BuildCompat.isS()) {
-                Object record = BRActivityThread.get(BlackBoxCore.mainThread()).getLaunchingActivity(token);
-                ActivityThreadActivityClientRecordContext clientRecordContext = BRActivityThreadActivityClientRecord.get(record);
-                clientRecordContext._set_intent(stubRecord.mTarget);
-                clientRecordContext._set_activityInfo(activityInfo);
-                clientRecordContext._set_packageInfo(BActivityThread.currentActivityThread().getPackageInfo());
+                // Jomoj: Android 12/13 create the ActivityClientRecord in
+                // LaunchActivityItem.preExecute(); Android 14+ create it in
+                // execute() from the item's fields. Patch the item always and the
+                // pre-created record when there is one.
+                patchLaunchItem(r, stubRecord.mTarget, activityInfo);
+                Object record = null;
+                if (token != null) {
+                    try {
+                        record = BRActivityThread.get(BlackBoxCore.mainThread()).getLaunchingActivity(token);
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (record != null) {
+                    ActivityThreadActivityClientRecordContext clientRecordContext = BRActivityThreadActivityClientRecord.get(record);
+                    clientRecordContext._set_intent(stubRecord.mTarget);
+                    clientRecordContext._set_activityInfo(activityInfo);
+                    clientRecordContext._set_packageInfo(BActivityThread.currentActivityThread().getPackageInfo());
+                }
 
                 checkActivityClient();
             } else if (BuildCompat.isPie()) {
-                LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
-                launchActivityItemContext._set_mIntent(stubRecord.mTarget);
-                launchActivityItemContext._set_mInfo(activityInfo);
+                patchLaunchItem(r, stubRecord.mTarget, activityInfo);
             } else {
                 ActivityThreadActivityClientRecordContext clientRecordContext = BRActivityThreadActivityClientRecord.get(r);
                 clientRecordContext._set_intent(stubRecord.mTarget);
