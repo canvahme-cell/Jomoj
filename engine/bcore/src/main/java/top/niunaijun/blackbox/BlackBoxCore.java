@@ -131,12 +131,15 @@ public class BlackBoxCore extends ClientConfiguration {
         String processName = getProcessName(getContext());
         if (processName.equals(BlackBoxCore.getHostPkg())) {
             mProcessType = ProcessType.Main;
-            startLogcat();
         } else if (processName.endsWith(getContext().getString(R.string.black_box_service_name))) {
             mProcessType = ProcessType.Server;
+            // Jomoj: the engine process is kept alive by a foreground service, so it
+            // collects logs for all Jomoj processes (same uid), including clones.
+            startLogcat();
         } else {
             mProcessType = ProcessType.BAppClient;
         }
+        installCrashRecorder(processName);
         if (BlackBoxCore.get().isBlackProcess()) {
             BEnvironment.load();
             if (processName.endsWith("p0")) {
@@ -413,14 +416,37 @@ public class BlackBoxCore extends ClientConfiguration {
         return mClientConfiguration.requestInstallPackage(file, userId);
     }
 
+    /** Jomoj: write every uncaught crash (any process, including clones) to files/logs/. */
+    private void installCrashRecorder(final String processName) {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            try {
+                File dir = new File(getContext().getFilesDir(), "logs");
+                dir.mkdirs();
+                File f = new File(dir, "crash-" + processName.replaceAll("[^A-Za-z0-9._-]", "_") + ".txt");
+                java.io.StringWriter sw = new java.io.StringWriter();
+                java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+                pw.println("==== " + new java.util.Date() + " process=" + processName + " thread=" + thread.getName());
+                pw.println("Android " + android.os.Build.VERSION.RELEASE + " SDK " + android.os.Build.VERSION.SDK_INT
+                        + " " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL);
+                throwable.printStackTrace(pw);
+                pw.flush();
+                java.io.FileWriter w = new java.io.FileWriter(f, true);
+                w.write(sw.toString());
+                w.close();
+            } catch (Throwable ignored) {
+            }
+            if (previous != null) previous.uncaughtException(thread, throwable);
+        });
+    }
+
     private void startLogcat() {
         // Jomoj: keep diagnostics private (app files dir), rotated, never in public Downloads.
         new Thread(() -> {
             File dir = new File(getContext().getFilesDir(), "logs");
             dir.mkdirs();
             File file = new File(dir, "logcat.txt");
-            ShellUtils.execCommand("logcat -c", false);
-            ShellUtils.execCommand("logcat -r 2048 -n 2 -f " + file.getAbsolutePath(), false);
+            ShellUtils.execCommand("logcat -r 4096 -n 3 -v threadtime -f " + file.getAbsolutePath(), false);
         }).start();
     }
 

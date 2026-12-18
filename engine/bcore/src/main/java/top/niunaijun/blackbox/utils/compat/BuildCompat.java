@@ -15,6 +15,26 @@ public class BuildCompat {
         return 0;
     }
 
+    // 16
+    public static boolean isBaklava() {
+        return Build.VERSION.SDK_INT >= 36;
+    }
+
+    // 15
+    public static boolean isV() {
+        return Build.VERSION.SDK_INT >= 35;
+    }
+
+    // 14
+    public static boolean isU() {
+        return Build.VERSION.SDK_INT >= 34;
+    }
+
+    // 13
+    public static boolean isT() {
+        return Build.VERSION.SDK_INT >= 33;
+    }
+
     // 12
     public static boolean isS() {
         return Build.VERSION.SDK_INT >= 31 || (Build.VERSION.SDK_INT >= 30 && Build.VERSION.PREVIEW_SDK_INT == 1);
