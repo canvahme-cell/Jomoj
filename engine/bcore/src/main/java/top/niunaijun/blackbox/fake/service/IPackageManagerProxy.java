@@ -158,6 +158,9 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             if (packageInfo != null) {
                 return packageInfo;
             }
+            if (packageName != null && packageName.equals(BActivityThread.getAppPackageName())) {
+                android.util.Log.w("JomojHook", "getPackageInfo(" + packageName + ", 0x" + Integer.toHexString(flag) + ") returned null for the clone itself");
+            }
             if (AppSystemEnv.isOpenPackage(packageName)) {
                 return method.invoke(who, args);
             }

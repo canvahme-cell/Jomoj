@@ -113,12 +113,19 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
             }
         }
 
-        Object result = methodHook.beforeHook(mBase, method, args);
-        if (result != null) {
+        try {
+            Object result = methodHook.beforeHook(mBase, method, args);
+            if (result != null) {
+                return result;
+            }
+            result = methodHook.hook(mBase, method, args);
+            result = methodHook.afterHook(result);
             return result;
+        } catch (Throwable t) {
+            // Jomoj: make engine-side failures visible; apps often swallow them silently.
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
+            android.util.Log.w("JomojHook", method.getName() + " failed: " + cause);
+            throw cause;
         }
-        result = methodHook.hook(mBase, method, args);
-        result = methodHook.afterHook(result);
-        return result;
     }
 }

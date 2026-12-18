@@ -35,6 +35,14 @@ public class IMediaRouterServiceProxy extends BinderInvocationStub {
         return false;
     }
 
+    // Jomoj: Android 14+ checks the caller package against the calling uid in most MediaRouter2
+    // calls (getSystemRoutes crashed YouTube). The clone runs as Jomoj, so always send Jomoj's package.
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+        MethodParameterUtils.replaceAllAppPkg(args);
+        return super.invoke(proxy, method, args);
+    }
+
     @ProxyMethod("registerClientAsUser")
     public static class registerClientAsUser extends MethodHook {
 
