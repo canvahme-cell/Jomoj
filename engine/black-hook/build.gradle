@@ -1,0 +1,26 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'top.niunaijun.jnihook'
+    compileSdk rootProject.ext.compileSdk
+    defaultConfig {
+        minSdk rootProject.ext.minSdk
+        consumerProguardFiles "consumer-rules.pro"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.compilerArgs += ["-Xlint:none", "-nowarn"]
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.9.1'
+
+}

@@ -1,0 +1,14 @@
+<resources>
+    <style name="BTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+    <!-- Jomoj: dark loading screen shown while a clone starts. -->
+    <style name="LauncherTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/jomoj_launch_bg</item>
+        <item name="android:statusBarColor">@color/jomoj_launch_bg</item>
+        <item name="android:navigationBarColor">@color/jomoj_launch_bg</item>
+        <item name="colorAccent">#7C6CFF</item>
+    </style>
+</resources>

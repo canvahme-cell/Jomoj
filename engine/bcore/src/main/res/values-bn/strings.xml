@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engine_channel_name">ব্যাকগ্রাউন্ড ইঞ্জিন</string>
+    <string name="engine_running_title">যমজ চালু আছে</string>
+    <string name="engine_running_text">ক্লোনগুলো যেন মেসেজ পায় তাই চালু রাখা হয়েছে</string>
+</resources>

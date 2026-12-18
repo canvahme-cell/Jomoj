@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jomoj</string>
+
+    <!-- Navigation -->
+    <string name="tab_clones">Clones</string>
+    <string name="tab_vault">Vault</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Onboarding -->
+    <string name="step_of">Step %1$d of %2$d</string>
+    <string name="onb_welcome_title">Welcome to Jomoj</string>
+    <string name="onb_welcome_body">Run many copies of the same app, each with its own account and data. Hide and lock the private ones.</string>
+    <string name="onb_get_started">Get started</string>
+    <string name="onb_pin_title">Set a PIN</string>
+    <string name="onb_pin_body">You will need this 4-digit PIN to open the Vault and locked clones.</string>
+    <string name="onb_pin_confirm_title">Confirm your PIN</string>
+    <string name="onb_pin_confirm_body">Enter the same PIN again.</string>
+    <string name="onb_pin_mismatch">PINs did not match. Try again.</string>
+    <string name="onb_bio_title">Use fingerprint?</string>
+    <string name="onb_bio_body">Unlock the Vault faster with your fingerprint or face. Your PIN always works as a backup.</string>
+    <string name="onb_bio_enable">Enable fingerprint</string>
+    <string name="onb_bio_unavailable">No fingerprint or face unlock is set up on this phone. You can enable it later in Settings.</string>
+    <string name="onb_skip">Skip for now</string>
+    <string name="onb_first_title">Create your first clone</string>
+    <string name="onb_first_body">Pick an app below. Jomoj makes an independent copy you can sign in to with another account.</string>
+    <string name="continue_">Continue</string>
+
+    <!-- Lock -->
+    <string name="lock_title">Enter PIN</string>
+    <string name="lock_body">Unlock to continue</string>
+    <string name="lock_wrong">Wrong PIN</string>
+    <string name="lock_wait">Too many attempts. Try again in %1$d s</string>
+    <string name="bio_prompt_title">Unlock Jomoj</string>
+    <string name="use_pin">Use PIN</string>
+
+    <!-- Clones -->
+    <string name="active_clones">Active clones</string>
+    <string name="clones_summary">%1$d hidden in Vault · %2$d muted</string>
+    <string name="unlimited">Unlimited</string>
+    <string name="no_limit">No limit on copies</string>
+    <string name="filter_all">All</string>
+    <string name="new_clone">New clone</string>
+    <string name="empty_title">No clones yet</string>
+    <string name="empty_body">Tap “New clone” and pick an app such as WhatsApp or Facebook to make an independent copy.</string>
+    <string name="search">Search</string>
+    <string name="search_apps">Search apps</string>
+    <string name="opening">Opening %1$s…</string>
+    <string name="open">Open</string>
+    <string name="open_failed">Could not open: %1$s</string>
+    <string name="original_missing">The original app is no longer installed on this phone.</string>
+
+    <!-- Picker -->
+    <string name="pick_app">Choose an app</string>
+    <string name="pick_app_body">Each clone gets its own account and data.</string>
+    <string name="system_apps">System apps</string>
+    <string name="cloning">Creating clone…</string>
+    <string name="cloning_body">Copying %1$s into a private space. This can take a few seconds.</string>
+    <string name="clone_created">%1$s clone created</string>
+    <string name="clone_failed">Could not create clone: %1$s</string>
+    <string name="already_cloned">%1$d clones</string>
+
+    <!-- Detail -->
+    <string name="clone_settings">Clone settings</string>
+    <string name="clone_name">Clone name</string>
+    <string name="badge_colour">Badge colour</string>
+    <string name="notifications">Notifications</string>
+    <string name="notif_full">Show full notification</string>
+    <string name="notif_full_sub">Sender and message text</string>
+    <string name="notif_generic">Show “New message” only</string>
+    <string name="notif_generic_sub">Content hidden on lock screen and in the shade</string>
+    <string name="notif_none">Show nothing</string>
+    <string name="notif_none_sub">This clone stays silent</string>
+    <string name="mute_clone">Mute this clone</string>
+    <string name="mute_clone_sub">Notifications arrive without sound or vibration</string>
+    <string name="hide_in_vault">Hide in Vault</string>
+    <string name="hide_in_vault_sub">Only visible after unlocking</string>
+    <string name="lock_clone">Require unlock to open</string>
+    <string name="lock_clone_sub">Ask for PIN or fingerprint every time</string>
+    <string name="add_shortcut">Home-screen shortcut</string>
+    <string name="add_shortcut_sub">Open this clone straight from your launcher</string>
+    <string name="add">Add</string>
+    <string name="shortcut_added">Shortcut requested — confirm on your launcher</string>
+    <string name="shortcut_unsupported">Your launcher does not support shortcuts</string>
+    <string name="stop_clone">Force stop</string>
+    <string name="clear_data">Clear data</string>
+    <string name="clear_data_confirm">All accounts, chats and files inside this clone will be erased. The original app is not affected.</string>
+    <string name="delete_clone">Delete clone</string>
+    <string name="delete_confirm_title">Delete “%1$s”?</string>
+    <string name="delete_confirm_body">This removes the clone and everything inside it. This cannot be undone.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="open_clone">Open clone</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+    <string name="stopped">Stopped</string>
+    <string name="data_cleared">Data cleared</string>
+
+    <!-- Vault -->
+    <string name="vault_title">Vault</string>
+    <string name="vault_subtitle">Hidden clones only open after fingerprint or PIN</string>
+    <string name="vault_unlocked">Unlocked · auto-lock in %1$d s</string>
+    <string name="vault_unlocked_now">Unlocked · locks when you leave</string>
+    <string name="vault_protected">Hidden clones are not shown anywhere else</string>
+    <string name="vault_locked_title">Vault is locked</string>
+    <string name="vault_locked_body">Unlock with your fingerprint or PIN to see hidden clones.</string>
+    <string name="unlock">Unlock</string>
+    <string name="lock_now">Lock now</string>
+    <string name="hidden_clones">Hidden clones · %1$d</string>
+    <string name="vault_empty">Nothing hidden yet. Open a clone’s settings and turn on “Hide in Vault”.</string>
+    <string name="protection">Protection</string>
+    <string name="disguise_icon">Disguise icon</string>
+    <string name="disguise_icon_sub">Look like a calculator · coming soon</string>
+    <string name="intruder_selfie">Intruder selfie</string>
+    <string name="intruder_selfie_sub">Photo on wrong PIN · coming soon</string>
+    <string name="later">Later</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme">Colour theme</string>
+    <string name="palette_nebula">Nebula</string>
+    <string name="palette_amethyst">Amethyst</string>
+    <string name="palette_azure">Azure</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System default</string>
+    <string name="lang_en">English</string>
+    <string name="lang_bn">বাংলা</string>
+    <string name="security">Security</string>
+    <string name="fingerprint_unlock">Fingerprint unlock</string>
+    <string name="fingerprint_unlock_sub">PIN always works as backup</string>
+    <string name="change_pin">Change PIN</string>
+    <string name="change_pin_current">Enter current PIN</string>
+    <string name="change_pin_new">Enter new PIN</string>
+    <string name="pin_changed">PIN changed</string>
+    <string name="lock_app">Lock Jomoj on open</string>
+    <string name="lock_app_sub">Ask for PIN whenever Jomoj opens</string>
+    <string name="auto_lock">Auto-lock</string>
+    <string name="auto_lock_immediately">Immediately</string>
+    <string name="auto_lock_seconds">After %1$d seconds</string>
+    <string name="auto_lock_minutes">After %1$d minutes</string>
+    <string name="background">Background &amp; messages</string>
+    <string name="battery_opt">Allow background activity</string>
+    <string name="battery_opt_sub">Lets clones keep receiving messages. Recommended.</string>
+    <string name="battery_opt_done">Already allowed</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="licenses">Open-source licenses</string>
+    <string name="licenses_body">Jomoj’s cloning engine is based on BlackBox (Apache License 2.0) and BlackReflection (Apache License 2.0). Hidden-API access uses LSPosed HiddenApiBypass (Apache License 2.0). UI built with Jetpack Compose (Apache License 2.0).</string>
+    <string name="share_logs">Share diagnostic logs</string>
+    <string name="share_logs_sub">Helps fix apps that don’t open in a clone</string>
+    <string name="no_logs">No logs yet</string>
+    <string name="ok">OK</string>
+    <string name="disclaimer">Some apps detect cloned environments and may refuse to run or restrict accounts. Use clones with accounts you own and follow each app’s terms.</string>
+
+    <!-- Notifications posted for clones -->
+    <string name="notif_generic_text">New message</string>
+    <string name="notif_silent_channel">Muted clones</string>
+</resources>

@@ -1,0 +1,29 @@
+plugins { id 'com.android.library' }
+
+android {
+    namespace 'top.niunaijun.android_mirror'
+    compileSdk rootProject.ext.compileSdk
+    defaultConfig {
+        minSdk rootProject.ext.minSdk
+        consumerProguardFiles "consumer-rules.pro"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+    buildFeatures { aidl true }
+    aidlPackagedList.addAll(['android/app/IServiceConnection.aidl', 'android/accounts/IAccountManagerResponse.aidl'])
+
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.compilerArgs += ["-Xlint:none", "-nowarn"]
+}
+
+dependencies {
+    implementation project(':engine:black-fake')
+    api project(':engine:reflection')
+    annotationProcessor project(':engine:reflection-compiler')
+}

@@ -1,0 +1,15 @@
+Jomoj
+=====
+
+This product includes software derived from:
+
+* BlackBox — Copyright (c) the BlackBox authors (FBlackBox / Milk / wukaicheng).
+  Licensed under the Apache License, Version 2.0. See engine/LICENSE-BlackBox.
+  Modified for Jomoj: build system ported to AGP 8, Xposed/Pine support removed,
+  free_reflection replaced with HiddenApiBypass, x86_64 support, foreground-service
+  notification fixed, notification policy hook added, logs kept in private storage.
+
+* BlackReflection — Copyright (c) CodingGay. Licensed under the Apache License,
+  Version 2.0. See engine/LICENSE-BlackReflection.
+
+* HiddenApiBypass — Copyright (c) LSPosed. Licensed under the Apache License, Version 2.0.

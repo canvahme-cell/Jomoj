@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="black_box_service_name" translatable="false">:black</string>
+    <string name="engine_channel_name">Background engine</string>
+    <string name="engine_running_title">Jomoj is running</string>
+    <string name="engine_running_text">Keeps your clones able to receive messages</string>
+</resources>

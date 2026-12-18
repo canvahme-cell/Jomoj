@@ -1,0 +1,12 @@
+plugins { id 'java-library' }
+dependencies {
+    annotationProcessor 'com.google.auto.service:auto-service:1.1.1'
+    compileOnly 'com.google.auto.service:auto-service-annotations:1.1.1'
+    implementation 'com.squareup:javapoet:1.13.0'
+    implementation project(":engine:reflection")
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" }
