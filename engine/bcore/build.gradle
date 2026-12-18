@@ -18,6 +18,22 @@ android {
     ndkVersion rootProject.ext.ndkVersion
 }
 
+// Jomoj: on Windows the AIDL tool writes its command line (with paths like ...\system\user\...)
+// into a comment of each generated file, and javac rejects "\u" as an illegal unicode escape.
+tasks.withType(com.android.build.gradle.tasks.AidlCompile).configureEach { t ->
+    t.doLast {
+        def out = t.sourceOutputDir.get().asFile
+        if (!out.exists()) return
+        out.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            if (f.name.endsWith(".java")) {
+                def text = f.getText("UTF-8")
+                def fixed = text.readLines().findAll { !it.trim().startsWith("* Using:") }.join("\n")
+                if (fixed != text) f.write(fixed, "UTF-8")
+            }
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs += ["-Xlint:none", "-nowarn"]

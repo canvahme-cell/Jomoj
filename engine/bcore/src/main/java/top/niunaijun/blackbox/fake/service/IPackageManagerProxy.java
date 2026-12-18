@@ -111,11 +111,37 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
     }
 
+    // Jomoj: remember component states a clone sets on itself. They used to be dropped while
+    // getComponentEnabledSetting always answered DEFAULT, so apps that verify the change
+    // (Messenger: "Failed to set enable stage 3") crashed on start.
     @ProxyMethod("setComponentEnabledSetting")
     public static class SetComponentEnabledSetting extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return 0;
+            ComponentName cn = MethodParameterUtils.getFirstParam(args, ComponentName.class);
+            if (cn != null && args.length > 1 && args[1] instanceof Integer) {
+                ComponentStateStore.set(cn, (Integer) args[1]);
+            }
+            return null;
+        }
+    }
+
+    // Android 13+: batch variant, List<PackageManager.ComponentEnabledSetting>.
+    @ProxyMethod("setComponentEnabledSettings")
+    public static class SetComponentEnabledSettings extends MethodHook {
+        @Override
+        protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            if (args.length > 0 && args[0] instanceof java.util.List) {
+                for (Object o : (java.util.List<?>) args[0]) {
+                    try {
+                        ComponentName cn = (ComponentName) o.getClass().getMethod("getComponentName").invoke(o);
+                        int state = (Integer) o.getClass().getMethod("getEnabledState").invoke(o);
+                        if (cn != null) ComponentStateStore.set(cn, state);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            return null;
         }
     }
 
@@ -360,7 +386,8 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     public static class getComponentEnabledSetting extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+            ComponentName cn = MethodParameterUtils.getFirstParam(args, ComponentName.class);
+            return cn == null ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : ComponentStateStore.get(cn);
         }
     }
 }

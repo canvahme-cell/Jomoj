@@ -98,7 +98,7 @@
 
     <!-- Vault -->
     <string name="vault_title">Vault</string>
-    <string name="vault_subtitle">Hidden clones only open after fingerprint or PIN</string>
+    <string name="vault_subtitle">Hidden clones and locked phone apps open only after fingerprint or PIN</string>
     <string name="vault_unlocked">Unlocked · auto-lock in %1$d s</string>
     <string name="vault_unlocked_now">Unlocked · locks when you leave</string>
     <string name="vault_protected">Hidden clones are not shown anywhere else</string>
@@ -156,4 +156,35 @@
     <!-- Notifications posted for clones -->
     <string name="notif_generic_text">New message</string>
     <string name="notif_silent_channel">Muted clones</string>
+
+    <!-- Vault: locked phone apps -->
+    <string name="locked_apps">Locked phone apps · %1$d</string>
+    <string name="locked_apps_empty">Add WhatsApp, Messenger or any app on your phone. It will ask for your PIN or fingerprint before opening, and its notifications show only the app icon.</string>
+    <string name="add_locked_app">Add app</string>
+    <string name="pick_locked_app">Lock an app</string>
+    <string name="pick_locked_app_body">It will open only after PIN or fingerprint.</string>
+    <string name="locked_app_added">%1$s is now locked</string>
+    <string name="locked_app_removed">%1$s unlocked</string>
+    <string name="remove_lock">Remove</string>
+    <string name="locked_app_sub">Locked · notifications masked</string>
+    <string name="setup_needed">Finish setup</string>
+    <string name="perm_lock">App lock</string>
+    <string name="perm_lock_sub">Turn on “Jomoj app lock” in Accessibility. Jomoj only sees which app is open, never what is on screen.</string>
+    <string name="perm_notif">Hide notification content</string>
+    <string name="perm_notif_sub">Allow notification access so Jomoj can replace messages with “New notification”.</string>
+    <string name="perm_on">On</string>
+    <string name="turn_on">Turn on</string>
+    <string name="restricted_hint">Switch greyed out? Open App info → ⋮ (top right) → “Allow restricted settings”, then try again.</string>
+    <string name="open_app_info">App info</string>
+    <string name="popup_tip">Tip: in each app’s notification settings, turn off pop-ups so nothing flashes on screen before Jomoj hides it.</string>
+    <string name="icon_hint">Android doesn’t let other apps hide an app’s icon. To hide it too, use your launcher’s “Hide apps” option.</string>
+    <string name="notif_settings">Pop-ups</string>
+    <string name="vault_app_locked_title">%1$s is locked</string>
+    <string name="vault_notif_one">New notification</string>
+    <string name="vault_notif_many">%1$d new notifications</string>
+    <string name="vault_notif_channel">Locked apps</string>
+    <string name="vault_notif_channel_desc">Content-free alerts for apps in the Vault</string>
+    <string name="vault_listener_label">Jomoj Vault notifications</string>
+    <string name="app_lock_service_label">Jomoj app lock</string>
+    <string name="app_lock_service_desc">Asks for your Jomoj PIN or fingerprint before an app in the Vault opens. Only reads which app is in front.</string>
 </resources>

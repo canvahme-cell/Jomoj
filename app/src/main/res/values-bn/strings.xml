@@ -91,7 +91,7 @@
     <string name="data_cleared">ডেটা মুছে ফেলা হয়েছে</string>
 
     <string name="vault_title">ভল্ট</string>
-    <string name="vault_subtitle">লুকানো ক্লোন শুধু ফিঙ্গারপ্রিন্ট বা পিন দিয়ে খোলে</string>
+    <string name="vault_subtitle">লুকানো ক্লোন ও লক করা ফোনের অ্যাপ শুধু ফিঙ্গারপ্রিন্ট বা পিন দিয়ে খোলে</string>
     <string name="vault_unlocked">আনলক · %1$d সেকেন্ডে অটো-লক</string>
     <string name="vault_unlocked_now">আনলক · বের হলেই লক হবে</string>
     <string name="vault_protected">লুকানো ক্লোন আর কোথাও দেখা যায় না</string>
@@ -147,4 +147,35 @@
 
     <string name="notif_generic_text">নতুন মেসেজ</string>
     <string name="notif_silent_channel">মিউট করা ক্লোন</string>
+
+    <!-- ভল্ট: লক করা ফোনের অ্যাপ -->
+    <string name="locked_apps">লক করা ফোনের অ্যাপ · %1$d</string>
+    <string name="locked_apps_empty">হোয়াটসঅ্যাপ, মেসেঞ্জার বা ফোনের যেকোনো অ্যাপ যোগ করুন। খোলার আগে পিন বা ফিঙ্গারপ্রিন্ট চাইবে, আর নোটিফিকেশনে শুধু অ্যাপের আইকন দেখাবে।</string>
+    <string name="add_locked_app">অ্যাপ যোগ করুন</string>
+    <string name="pick_locked_app">অ্যাপ লক করুন</string>
+    <string name="pick_locked_app_body">পিন বা ফিঙ্গারপ্রিন্ট দেওয়ার পরই খুলবে।</string>
+    <string name="locked_app_added">%1$s এখন লক করা</string>
+    <string name="locked_app_removed">%1$s আনলক করা হয়েছে</string>
+    <string name="remove_lock">সরান</string>
+    <string name="locked_app_sub">লক করা · নোটিফিকেশন লুকানো</string>
+    <string name="setup_needed">সেটআপ শেষ করুন</string>
+    <string name="perm_lock">অ্যাপ লক</string>
+    <string name="perm_lock_sub">Accessibility-তে “Jomoj app lock” চালু করুন। যমজ শুধু দেখে কোন অ্যাপ খোলা, স্ক্রিনে কী আছে তা কখনো দেখে না।</string>
+    <string name="perm_notif">নোটিফিকেশনের লেখা লুকান</string>
+    <string name="perm_notif_sub">নোটিফিকেশন অ্যাক্সেস দিন, যাতে যমজ মেসেজের বদলে “নতুন নোটিফিকেশন” দেখাতে পারে।</string>
+    <string name="perm_on">চালু</string>
+    <string name="turn_on">চালু করুন</string>
+    <string name="restricted_hint">সুইচ ধূসর হয়ে আছে? App info → ⋮ (উপরে ডানে) → “Allow restricted settings” চাপুন, তারপর আবার চেষ্টা করুন।</string>
+    <string name="open_app_info">App info</string>
+    <string name="popup_tip">টিপ: প্রতিটি অ্যাপের নোটিফিকেশন সেটিংসে পপ-আপ বন্ধ করুন, যাতে যমজ লুকানোর আগে স্ক্রিনে কিছু ভেসে না ওঠে।</string>
+    <string name="icon_hint">অ্যান্ড্রয়েড অন্য অ্যাপকে কোনো অ্যাপের আইকন লুকাতে দেয় না। আইকনও লুকাতে চাইলে লঞ্চারের “Hide apps” অপশন ব্যবহার করুন।</string>
+    <string name="notif_settings">পপ-আপ</string>
+    <string name="vault_app_locked_title">%1$s লক করা আছে</string>
+    <string name="vault_notif_one">নতুন নোটিফিকেশন</string>
+    <string name="vault_notif_many">%1$dটি নতুন নোটিফিকেশন</string>
+    <string name="vault_notif_channel">লক করা অ্যাপ</string>
+    <string name="vault_notif_channel_desc">ভল্টের অ্যাপের জন্য লেখা ছাড়া নোটিফিকেশন</string>
+    <string name="vault_listener_label">যমজ ভল্ট নোটিফিকেশন</string>
+    <string name="app_lock_service_label">Jomoj app lock</string>
+    <string name="app_lock_service_desc">ভল্টের কোনো অ্যাপ খোলার আগে যমজের পিন বা ফিঙ্গারপ্রিন্ট চায়। শুধু পড়ে কোন অ্যাপ সামনে আছে।</string>
 </resources>

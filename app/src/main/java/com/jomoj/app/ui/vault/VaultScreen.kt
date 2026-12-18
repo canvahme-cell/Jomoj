@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,12 +61,12 @@ import com.jomoj.app.ui.onboarding.PrimaryButton
 import com.jomoj.app.ui.theme.Jomoj
 
 @Composable
-fun VaultScreen(vm: JomojViewModel, settings: Settings, onOpenDetail: (Long) -> Unit) {
+fun VaultScreen(vm: JomojViewModel, settings: Settings, onOpenDetail: (Long) -> Unit, onAddLockedApp: () -> Unit) {
     val unlocked by vm.unlocked.collectAsStateWithLifecycle()
     val gate = LocalAuthGate.current
     AnimatedContent(unlocked, label = "vault") { open ->
         if (!open) LockedVault { gate.require { } }
-        else UnlockedVault(vm, settings, onOpenDetail)
+        else UnlockedVault(vm, settings, onOpenDetail, onAddLockedApp)
     }
 }
 
@@ -97,8 +98,11 @@ private fun LockedVault(onUnlock: () -> Unit) {
 }
 
 @Composable
-private fun UnlockedVault(vm: JomojViewModel, settings: Settings, onOpenDetail: (Long) -> Unit) {
+private fun UnlockedVault(vm: JomojViewModel, settings: Settings, onOpenDetail: (Long) -> Unit, onAddLockedApp: () -> Unit) {
     val clones by vm.clones.collectAsStateWithLifecycle()
+    val lockedSet by vm.lockedApps.collectAsStateWithLifecycle()
+    val locked = remember(lockedSet) { lockedSet.sortedBy { vm.engine.appLabel(it).lowercase() } }
+    val (notifAccess, appLock) = rememberVaultPermissions()
     val hidden = clones.filter { it.inVault }
     val activity = LocalContext.current as FragmentActivity
     val bioAvailable = Biometrics.isAvailable(activity)
@@ -151,6 +155,7 @@ private fun UnlockedVault(vm: JomojViewModel, settings: Settings, onOpenDetail: 
                 }
             }
         }
+        lockedAppsSection(vm, locked, notifAccess, appLock, onAddLockedApp)
         item { SectionLabel(stringResource(R.string.protection)) }
         item {
             SettingsGroup {

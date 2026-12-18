@@ -12,6 +12,7 @@ import com.jomoj.app.data.SettingsStore
 import com.jomoj.app.engine.EngineResult
 import com.jomoj.app.engine.InstalledApp
 import com.jomoj.app.security.PinHasher
+import com.jomoj.app.vault.VaultNotifier
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,10 @@ class JomojViewModel(app: Application) : AndroidViewModel(app) {
     val clones: StateFlow<List<Clone>> = c.repository.clones
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val unlocked: StateFlow<Boolean> = c.lock.unlocked
+
+    /** Real phone apps kept in the Vault (locked, notifications masked). */
+    val lockedApps: StateFlow<Set<String>> = c.settings.lockedApps
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _apps = MutableStateFlow<List<InstalledApp>?>(null)
     val apps: StateFlow<List<InstalledApp>?> = _apps.asStateFlow()
@@ -77,6 +82,27 @@ class JomojViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(clone: Clone) = viewModelScope.launch { c.repository.delete(clone) }
     fun stop(clone: Clone) = viewModelScope.launch { engine.stop(clone.packageName, clone.engineUserId); toast(str(R.string.stopped)) }
     fun clearData(clone: Clone) = viewModelScope.launch { engine.clearData(clone.packageName, clone.engineUserId); toast(str(R.string.data_cleared)) }
+
+    // --- vault: phone apps ---
+    fun addLockedApp(app: InstalledApp) = viewModelScope.launch {
+        c.settings.addLockedApp(app.packageName)
+        toast(str(R.string.locked_app_added, app.label))
+    }
+
+    fun removeLockedApp(pkg: String) = viewModelScope.launch {
+        c.settings.removeLockedApp(pkg)
+        VaultNotifier.clear(getApplication(), pkg)
+        toast(str(R.string.locked_app_removed, engine.appLabel(pkg)))
+    }
+
+    /** Opens a locked phone app from inside the (already unlocked) Vault. */
+    fun openLockedApp(pkg: String) {
+        val app = getApplication<Application>()
+        val launch = app.packageManager.getLaunchIntentForPackage(pkg) ?: run { toast(str(R.string.original_missing)); return }
+        c.appLock.markUnlocked(pkg)
+        VaultNotifier.clear(app, pkg)
+        app.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     // --- security ---
     fun verifyPin(pin: String): Boolean = PinHasher.verify(pin, settings.value?.pinHash)

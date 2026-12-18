@@ -7,13 +7,20 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.jomoj.app.data.AppDatabase
 import com.jomoj.app.data.CloneRepository
+import com.jomoj.app.data.Settings
 import com.jomoj.app.data.SettingsStore
 import com.jomoj.app.engine.CloneEngine
 import com.jomoj.app.engine.JomojEngineConfig
+import com.jomoj.app.security.AppLockState
 import com.jomoj.app.security.LockManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import top.niunaijun.blackbox.BlackBoxCore
 
@@ -54,6 +61,16 @@ class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     val repository = CloneRepository(app, database.clones(), engine)
     val lock = LockManager()
+
+    /** Snapshots for services (notification listener, app lock) that need values synchronously. */
+    val settingsNow: StateFlow<Settings> = settings.settings.stateIn(scope, SharingStarted.Eagerly, Settings())
+    val appLock = AppLockState()
+
+    @Volatile private var lockedCache: Set<String>? = null
+    init { scope.launch { settings.lockedApps.collect { lockedCache = it } } }
+
+    /** Locked phone apps, read synchronously; blocks briefly only before the first DataStore read. */
+    fun lockedAppsNow(): Set<String> = lockedCache ?: runBlocking { settings.lockedApps.first() }
 }
 
 val Context.container: AppContainer

@@ -46,6 +46,40 @@
             </intent-filter>
         </activity>
 
+        <!-- Vault for phone apps: unlock screen shown in front of a locked app. -->
+        <activity
+            android:name=".vault.VaultUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.jomoj.app.vaultlock"
+            android:theme="@style/Theme.Jomoj" />
+
+        <!-- Hides the content of locked apps' notifications. -->
+        <service
+            android:name=".vault.VaultNotificationListener"
+            android:exported="true"
+            android:label="@string/vault_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Detects when a locked app comes to the front (window changes only). -->
+        <service
+            android:name=".vault.AppLockService"
+            android:exported="true"
+            android:label="@string/app_lock_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/app_lock_service" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.logs"

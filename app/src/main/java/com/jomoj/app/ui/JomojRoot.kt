@@ -54,6 +54,7 @@ import com.jomoj.app.ui.onboarding.OnboardingFlow
 import com.jomoj.app.ui.picker.AppPickerScreen
 import com.jomoj.app.ui.settings.ChangePinScreen
 import com.jomoj.app.ui.settings.SettingsScreen
+import com.jomoj.app.ui.vault.LockedAppPickerScreen
 import com.jomoj.app.ui.vault.VaultScreen
 
 /** Runs an action only after the user has authenticated (PIN or biometrics). */
@@ -126,7 +127,9 @@ private fun MainNav(vm: JomojViewModel, settings: Settings, onLanguageChanged: (
                         Tab.CLONES -> ClonesScreen(vm,
                             onNewClone = { nav.navigate("picker") },
                             onOpenDetail = { nav.navigate("detail/$it") })
-                        Tab.VAULT -> VaultScreen(vm, settings, onOpenDetail = { nav.navigate("detail/$it") })
+                        Tab.VAULT -> VaultScreen(vm, settings,
+                            onOpenDetail = { nav.navigate("detail/$it") },
+                            onAddLockedApp = { nav.navigate("lockPicker") })
                         Tab.SETTINGS -> SettingsScreen(vm, settings,
                             onChangePin = { nav.navigate("changePin") },
                             onLanguageChanged = onLanguageChanged)
@@ -138,6 +141,11 @@ private fun MainNav(vm: JomojViewModel, settings: Settings, onLanguageChanged: (
             enterTransition = { slideInHorizontally { it / 3 } + fadeIn() },
             exitTransition = { slideOutHorizontally { it / 3 } + fadeOut() }) {
             AppPickerScreen(vm, snackbar, onBack = { nav.popBackStack() }, onCreated = { nav.popBackStack() })
+        }
+        composable("lockPicker",
+            enterTransition = { slideInHorizontally { it / 3 } + fadeIn() },
+            exitTransition = { slideOutHorizontally { it / 3 } + fadeOut() }) {
+            LockedAppPickerScreen(vm, onBack = { nav.popBackStack() })
         }
         composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType }),
             enterTransition = { slideInHorizontally { it / 3 } + fadeIn() },
