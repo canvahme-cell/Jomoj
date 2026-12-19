@@ -6,7 +6,10 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
 
-import java.lang.ref.WeakReference;
+import android.app.ActivityManager;
+import android.util.Log;
+
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,17 +29,31 @@ public class InnerReceiverDelegate extends IIntentReceiver.Stub {
     public static final String TAG = "InnerReceiverDelegate";
 
     private static final Map<IBinder, InnerReceiverDelegate> sInnerReceiverDelegate = new HashMap<>();
-    private final WeakReference<IIntentReceiver> mIntentReceiver;
+    /*
+     * Jomoj: held strongly. The app's ReceiverDispatcher now points at this delegate instead of
+     * its own InnerReceiver, so a weak reference let the InnerReceiver be garbage collected; the
+     * next ordered broadcast (e.g. SCREEN_OFF) was then never finished and the system killed the
+     * clone's process with a broadcast ANR. Released in unregisterReceiver.
+     */
+    private final IIntentReceiver mIntentReceiver;
 
     private InnerReceiverDelegate(IIntentReceiver iIntentReceiver) {
-        this.mIntentReceiver = new WeakReference<>(iIntentReceiver);
+        this.mIntentReceiver = iIntentReceiver;
     }
 
-    public static InnerReceiverDelegate getDelegate(IBinder iBinder) {
+    /** Forget the delegate of an unregistered receiver ([receiver] is what the app registered). */
+    public static synchronized void remove(Object receiver) {
+        if (!(receiver instanceof IIntentReceiver)) return;
+        IBinder binder = ((IIntentReceiver) receiver).asBinder();
+        sInnerReceiverDelegate.remove(binder);
+        sInnerReceiverDelegate.values().removeIf(d -> d == receiver || d.asBinder() == binder);
+    }
+
+    public static synchronized InnerReceiverDelegate getDelegate(IBinder iBinder) {
         return sInnerReceiverDelegate.get(iBinder);
     }
 
-    public static IIntentReceiver createProxy(IIntentReceiver base) {
+    public static synchronized IIntentReceiver createProxy(IIntentReceiver base) {
         if (base instanceof InnerReceiverDelegate) {
             return base;
         }
@@ -62,18 +79,41 @@ public class InnerReceiverDelegate extends IIntentReceiver.Stub {
 
     @Override
     public void performReceive(Intent intent, int resultCode, String data, Bundle extras, boolean ordered, boolean sticky, int sendingUser) throws RemoteException {
-        intent.setExtrasClassLoader(BActivityThread.getApplication().getClassLoader());
-        ProxyBroadcastRecord proxyBroadcastRecord = ProxyBroadcastRecord.create(intent);
-        Intent perIntent;
-        if (proxyBroadcastRecord.mIntent != null) {
-            proxyBroadcastRecord.mIntent.setExtrasClassLoader(BActivityThread.getApplication().getClassLoader());
-            perIntent = proxyBroadcastRecord.mIntent;
-        } else {
-            perIntent = intent;
+        try {
+            intent.setExtrasClassLoader(BActivityThread.getApplication().getClassLoader());
+            ProxyBroadcastRecord proxyBroadcastRecord = ProxyBroadcastRecord.create(intent);
+            Intent perIntent;
+            if (proxyBroadcastRecord.mIntent != null) {
+                proxyBroadcastRecord.mIntent.setExtrasClassLoader(BActivityThread.getApplication().getClassLoader());
+                perIntent = proxyBroadcastRecord.mIntent;
+            } else {
+                perIntent = intent;
+            }
+            BRIIntentReceiver.get(mIntentReceiver).performReceive(perIntent, resultCode, data, extras, ordered, sticky, sendingUser);
+        } catch (Throwable t) {
+            Log.w("JomojHook", "performReceive failed: " + t);
+            // The app never saw it, so it can't finish it: finish it here or the system kills us.
+            finish(intent, resultCode, data, extras);
         }
-        IIntentReceiver iIntentReceiver = mIntentReceiver.get();
-        if (iIntentReceiver != null) {
-            BRIIntentReceiver.get(iIntentReceiver).performReceive(perIntent, resultCode, data, extras, ordered, sticky, sendingUser);
+    }
+
+    private void finish(Intent intent, int resultCode, String data, Bundle extras) {
+        try {
+            Object am = ActivityManager.class.getMethod("getService").invoke(null);
+            for (Method m : am.getClass().getMethods()) {
+                if (!m.getName().equals("finishReceiver")) continue;
+                Class<?>[] p = m.getParameterTypes();
+                if (p.length == 6) {
+                    m.invoke(am, asBinder(), resultCode, data, extras, false, intent == null ? 0 : intent.getFlags());
+                    return;
+                }
+                if (p.length == 5) {
+                    m.invoke(am, asBinder(), resultCode, data, extras, false);
+                    return;
+                }
+            }
+        } catch (Throwable t) {
+            Log.w("JomojHook", "finishReceiver failed: " + t);
         }
     }
 }

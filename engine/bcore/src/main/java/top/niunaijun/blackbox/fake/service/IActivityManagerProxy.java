@@ -460,7 +460,9 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            return method.invoke(who, args);
+            Object r = method.invoke(who, args);
+            if (args != null && args.length > 0) InnerReceiverDelegate.remove(args[0]);
+            return r;
         }
     }
 
