@@ -94,6 +94,16 @@ public class InnerReceiverDelegate extends IIntentReceiver.Stub {
 
     @Override
     public void performReceive(Intent intent, int resultCode, String data, Bundle extras, boolean ordered, boolean sticky, int sendingUser) throws RemoteException {
+        /*
+         * Jomoj: ordered system broadcasts (SCREEN_OFF, ...) need no result from apps. Finish them
+         * here at once and hand them to the app as plain broadcasts: on Android 14+ the app's own
+         * finish doesn't reliably reach the system through the engine, and the system then kills
+         * the clone with a broadcast ANR every time the screen turns off.
+         */
+        if (ordered && intent != null && intent.getAction() != null && intent.getAction().startsWith("android.")) {
+            finish(intent, resultCode, data, extras);
+            ordered = false;
+        }
         try {
             intent.setExtrasClassLoader(BActivityThread.getApplication().getClassLoader());
             ProxyBroadcastRecord proxyBroadcastRecord = ProxyBroadcastRecord.create(intent);
