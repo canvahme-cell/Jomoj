@@ -1,7 +1,10 @@
 package top.niunaijun.blackbox.core.system;
 
 import android.app.ActivityManager;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
 import android.content.pm.ApplicationInfo;
 import android.os.Binder;
 import android.os.Bundle;
@@ -166,7 +169,52 @@ public class BProcessManagerService implements ISystemService {
         attachClientL(record, appThread);
 
         createProc(record);
+        bindKeepAlive(record);
         return true;
+    }
+
+    /**
+     * Jomoj: bind from the engine process (a foreground service) to the clone process's
+     * KeepAliveService. While bound, Android ranks the clone process like the engine, so the
+     * clone is not frozen or killed after a long screen-off and keeps getting messages.
+     */
+    private void bindKeepAlive(final ProcessRecord record) {
+        try {
+            Context ctx = BlackBoxCore.getContext();
+            Intent intent = new Intent();
+            intent.setComponent(new ComponentName(BlackBoxCore.getHostPkg(),
+                    ProxyManifest.getKeepAliveService(record.bpid)));
+            ServiceConnection conn = new ServiceConnection() {
+                @Override
+                public void onServiceConnected(ComponentName name, IBinder service) {
+                    Log.d(TAG, "keep-alive bound: " + record.processName);
+                }
+
+                @Override
+                public void onServiceDisconnected(ComponentName name) {
+                    // The clone process died; don't let Android restart it empty.
+                    unbindKeepAlive(record);
+                }
+            };
+            record.keepAlive = conn;
+            if (!ctx.bindService(intent, conn, Context.BIND_AUTO_CREATE)) {
+                record.keepAlive = null;
+                Log.w(TAG, "keep-alive bind failed: " + record.processName);
+            }
+        } catch (Throwable t) {
+            record.keepAlive = null;
+            Log.w(TAG, "keep-alive bind error: " + t);
+        }
+    }
+
+    private void unbindKeepAlive(ProcessRecord record) {
+        ServiceConnection conn = record.keepAlive;
+        if (conn == null) return;
+        record.keepAlive = null;
+        try {
+            BlackBoxCore.getContext().unbindService(conn);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void attachClientL(final ProcessRecord app, final IBinder appThread) {
@@ -197,6 +245,7 @@ public class BProcessManagerService implements ISystemService {
     }
 
     public void onProcessDie(ProcessRecord record) {
+        unbindKeepAlive(record);
         synchronized (mProcessLock) {
             record.kill();
             Map<String, ProcessRecord> process = mProcessMap.get(record.buid);

@@ -242,6 +242,13 @@ public class IActivityManagerProxy extends ClassInvocationStub {
             String resolvedType = (String) args[3];
             IServiceConnection connection = (IServiceConnection) args[4];
 
+            // Jomoj: the engine process binds Jomoj's own services (the clone keep-alive);
+            // those are real components, not a clone's, so pass them straight to Android.
+            if (BlackBoxCore.get().isServerProcess() && intent != null && intent.getComponent() != null
+                    && BlackBoxCore.getHostPkg().equals(intent.getComponent().getPackageName())) {
+                return method.invoke(who, args);
+            }
+
             int userId = intent.getIntExtra("_B_|_UserId", -1);
             userId = userId == -1 ? BActivityThread.getUserId() : userId;
             ResolveInfo resolveInfo = BlackBoxCore.getBPackageManager().resolveService(intent, 0, resolvedType, userId);
@@ -310,6 +317,11 @@ public class IActivityManagerProxy extends ClassInvocationStub {
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             IServiceConnection iServiceConnection = (IServiceConnection) args[0];
             if (iServiceConnection == null) {
+                return method.invoke(who, args);
+            }
+            // Jomoj: the engine process's own bindings (keep-alive) have no clone delegate.
+            if (BlackBoxCore.get().isServerProcess()
+                    && ServiceConnectionDelegate.getDelegate(iServiceConnection.asBinder()) == null) {
                 return method.invoke(who, args);
             }
             BlackBoxCore.getBActivityManager().unbindService(iServiceConnection.asBinder(), BActivityThread.getUserId());

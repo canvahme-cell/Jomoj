@@ -21,6 +21,8 @@ public class ProcessRecord extends Binder {
     public int pid;
     public int buid;
     public int bpid;
+    /** Jomoj: the engine's binding that keeps this process from being frozen. */
+    public android.content.ServiceConnection keepAlive;
     public int callingBUid;
     public int userId;
 

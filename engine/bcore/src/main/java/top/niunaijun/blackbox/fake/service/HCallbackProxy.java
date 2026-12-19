@@ -284,7 +284,9 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
 
             ServiceInfo serviceInfo = BRActivityThreadCreateServiceData.get(data).info();
             if (!serviceInfo.name.equals(ProxyManifest.getProxyService(BActivityThread.getAppPid()))
-                    && !serviceInfo.name.equals(ProxyManifest.getProxyJobService(BActivityThread.getAppPid()))) {
+                    && !serviceInfo.name.equals(ProxyManifest.getProxyJobService(BActivityThread.getAppPid()))
+                    // Jomoj: the engine's keep-alive service is a real host service.
+                    && !serviceInfo.name.startsWith("top.niunaijun.blackbox.proxy.KeepAliveService")) {
                 Slog.d(TAG, "handleCreateService: " + data);
                 Intent intent = new Intent();
                 intent.setComponent(new ComponentName(appPackageName, serviceInfo.name));
