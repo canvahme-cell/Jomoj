@@ -95,12 +95,15 @@ public class InnerReceiverDelegate extends IIntentReceiver.Stub {
     @Override
     public void performReceive(Intent intent, int resultCode, String data, Bundle extras, boolean ordered, boolean sticky, int sendingUser) throws RemoteException {
         /*
-         * Jomoj: ordered system broadcasts (SCREEN_OFF, ...) need no result from apps. Finish them
-         * here at once and hand them to the app as plain broadcasts: on Android 14+ the app's own
-         * finish doesn't reliably reach the system through the engine, and the system then kills
-         * the clone with a broadcast ANR every time the screen turns off.
+         * Jomoj: system broadcasts ("android.*") need no result from apps. On Android 14+ the system
+         * also waits for a finish on some that are not marked ordered (SCREEN_ON / SCREEN_OFF are
+         * sent with a result callback), but it passes that "must finish" hint only to the app's own
+         * InnerReceiver, never to this delegate; the app then never finishes and the system kills
+         * the clone with a broadcast ANR whenever the screen turns on or off. So finish them here
+         * at once and hand them to the app as plain broadcasts. A finish the system did not wait
+         * for is ignored by it.
          */
-        if (ordered && intent != null && intent.getAction() != null && intent.getAction().startsWith("android.")) {
+        if (intent != null && intent.getAction() != null && intent.getAction().startsWith("android.")) {
             finish(intent, resultCode, data, extras);
             ordered = false;
         }
