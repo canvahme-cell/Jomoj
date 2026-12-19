@@ -196,9 +196,15 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
             BPackageSettings bPackageSettings = new BPackageSettings(packageSettingsIn);
             bPackageSettings.pkg.mExtras = bPackageSettings;
             if (bPackageSettings.installOption.isFlag(InstallOption.FLAG_SYSTEM)) {
-                PackageInfo packageInfo = BlackBoxCore.getPackageManager().getPackageInfo(packageName, PackageManager.GET_META_DATA);
-                String currPackageSourcePath = packageInfo.applicationInfo.sourceDir;
-                if (!currPackageSourcePath.equals(bPackageSettings.pkg.baseCodePath)) {
+                PackageInfo packageInfo = hostPackageInfo(packageName, PackageManager.GET_META_DATA);
+                if (packageInfo == null) {
+                    // Jomoj: the phone hides the app from other apps (e.g. vivo "App hiding") or it is
+                    // turned off. Its APK is still there, so keep the clone and its data.
+                    if (bPackageSettings.pkg.baseCodePath == null || !new File(bPackageSettings.pkg.baseCodePath).exists()) {
+                        throw new RuntimeException("original app removed: " + packageName);
+                    }
+                    Slog.d(TAG, "original hidden or disabled, keeping: " + packageName);
+                } else if (!packageInfo.applicationInfo.sourceDir.equals(bPackageSettings.pkg.baseCodePath)) {
                     // update baseCodePath And Re install
                     BProcessManagerService.get().killAllByPackageName(bPackageSettings.pkg.packageName);
                     BPackageSettings newPkg = reInstallBySystem(packageInfo, bPackageSettings.installOption);
@@ -229,8 +235,20 @@ import top.niunaijun.blackbox.utils.compat.PackageParserCompat;
         if (aPackage == null) {
             throw new RuntimeException("parser apk error.");
         }
-        aPackage.applicationInfo = BlackBoxCore.getPackageManager().getPackageInfo(aPackage.packageName, 0).applicationInfo;
+        aPackage.applicationInfo = hostPackageInfo(aPackage.packageName, 0).applicationInfo;
         return getPackageLPw(aPackage.packageName, aPackage, option);
+    }
+
+    /** Flags that also find apps the phone has turned off. */
+    public static final int HOST_MATCH_FLAGS = PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS;
+
+    /** The phone's PackageInfo for [packageName], also when turned off; null when not visible. */
+    public static PackageInfo hostPackageInfo(String packageName, int flags) {
+        try {
+            return BlackBoxCore.getPackageManager().getPackageInfo(packageName, flags | HOST_MATCH_FLAGS);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
     }
 
     public void removePackage(String packageName) {

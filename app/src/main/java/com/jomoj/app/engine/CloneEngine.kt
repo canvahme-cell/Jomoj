@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.niunaijun.blackbox.BlackBoxCore
@@ -91,12 +92,32 @@ class CloneEngine(private val context: Context) {
         runCatching { core.deleteUser(userId) }
     }
 
+    /** Finds disabled apps and apps hidden by the phone (e.g. vivo App hiding) too. */
+    private val visibleFlags = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS
+
+    /**
+     * The app's info from the phone, or, when the phone hides it from other apps (vivo
+     * "App hiding") or it is disabled, from the engine's own record of a clone of it.
+     */
+    private fun appInfo(packageName: String): ApplicationInfo? =
+        runCatching { pm.getApplicationInfo(packageName, visibleFlags) }.getOrNull()
+            ?: engineAppInfo(packageName)
+
+    private fun engineAppInfo(packageName: String): ApplicationInfo? = runCatching {
+        core.users.asSequence()
+            .mapNotNull { u -> runCatching { BlackBoxCore.getBPackageManager().getApplicationInfo(packageName, 0, u.id) }.getOrNull() }
+            .firstOrNull { it.sourceDir != null && File(it.sourceDir).exists() }
+    }.getOrNull()
+
     fun appLabel(packageName: String): String = runCatching {
-        pm.getApplicationInfo(packageName, 0).loadLabel(pm).toString()
+        appInfo(packageName)!!.loadLabel(pm).toString()
     }.getOrDefault(packageName)
 
-    fun appIcon(packageName: String): Drawable? = runCatching { pm.getApplicationIcon(packageName) }.getOrNull()
+    fun appIcon(packageName: String): Drawable? = runCatching { appInfo(packageName)!!.loadIcon(pm) }.getOrNull()
 
-    fun isOriginalInstalled(packageName: String): Boolean =
-        runCatching { pm.getApplicationInfo(packageName, 0); true }.getOrDefault(false)
+    /**
+     * Whether a clone of [packageName] can still run. Clones run from the original app's APK,
+     * which stays on the phone while the app is hidden or turned off, so those count as installed.
+     */
+    fun isOriginalInstalled(packageName: String): Boolean = appInfo(packageName) != null
 }
