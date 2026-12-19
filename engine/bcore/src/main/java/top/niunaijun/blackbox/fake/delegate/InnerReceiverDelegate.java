@@ -2,6 +2,7 @@ package top.niunaijun.blackbox.fake.delegate;
 
 import android.content.IIntentReceiver;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
@@ -125,18 +126,37 @@ public class InnerReceiverDelegate extends IIntentReceiver.Stub {
         }
     }
 
+    /**
+     * The token the system matches a finish against: since Android 14 the app's ApplicationThread
+     * (the process), before that the receiver itself.
+     */
+    private IBinder finishToken() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                Class<?> at = Class.forName("android.app.ActivityThread");
+                Object thread = at.getMethod("currentActivityThread").invoke(null);
+                Object appThread = at.getMethod("getApplicationThread").invoke(thread);
+                return ((android.os.IInterface) appThread).asBinder();
+            } catch (Throwable t) {
+                Log.w("JomojHook", "no ApplicationThread: " + t);
+            }
+        }
+        return asBinder();
+    }
+
     private void finish(Intent intent, int resultCode, String data, Bundle extras) {
         try {
             Object am = ActivityManager.class.getMethod("getService").invoke(null);
+            IBinder token = finishToken();
             for (Method m : am.getClass().getMethods()) {
                 if (!m.getName().equals("finishReceiver")) continue;
                 Class<?>[] p = m.getParameterTypes();
                 if (p.length == 6) {
-                    m.invoke(am, asBinder(), resultCode, data, extras, false, intent == null ? 0 : intent.getFlags());
+                    m.invoke(am, token, resultCode, data, extras, false, intent == null ? 0 : intent.getFlags());
                     return;
                 }
                 if (p.length == 5) {
-                    m.invoke(am, asBinder(), resultCode, data, extras, false);
+                    m.invoke(am, token, resultCode, data, extras, false);
                     return;
                 }
             }
