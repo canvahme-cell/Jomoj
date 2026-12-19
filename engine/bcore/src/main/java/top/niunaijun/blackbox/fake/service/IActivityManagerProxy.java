@@ -460,8 +460,13 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            Object original = args != null && args.length > 0 ? args[0] : null;
+            if (original != null) args[0] = InnerReceiverDelegate.systemReceiver(original);
             Object r = method.invoke(who, args);
-            if (args != null && args.length > 0) InnerReceiverDelegate.remove(args[0]);
+            if (original != null) {
+                InnerReceiverDelegate.remove(args[0]);
+                InnerReceiverDelegate.remove(original);
+            }
             return r;
         }
     }
@@ -471,6 +476,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
+            // Jomoj: finish with the token the system knows (our delegate), not the app's own.
+            if (args != null && args.length > 0 && args[0] != null) {
+                args[0] = InnerReceiverDelegate.systemReceiver(args[0]);
+            }
             return method.invoke(who, args);
         }
     }

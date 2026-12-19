@@ -41,6 +41,21 @@ public class InnerReceiverDelegate extends IIntentReceiver.Stub {
         this.mIntentReceiver = iIntentReceiver;
     }
 
+    /**
+     * The token the system knows for a receiver. Apps finish broadcasts and unregister with their
+     * own InnerReceiver (Android 14+ no longer goes through the replaced dispatcher field), but
+     * the system only knows this delegate; without the swap, ordered broadcasts never finish.
+     */
+    public static synchronized Object systemReceiver(Object receiver) {
+        if (receiver instanceof InnerReceiverDelegate) return receiver;
+        IBinder b = receiver instanceof IBinder ? (IBinder) receiver
+                : receiver instanceof IIntentReceiver ? ((IIntentReceiver) receiver).asBinder() : null;
+        if (b == null) return receiver;
+        InnerReceiverDelegate d = sInnerReceiverDelegate.get(b);
+        if (d == null) return receiver;
+        return receiver instanceof IIntentReceiver ? d : d.asBinder();
+    }
+
     /** Forget the delegate of an unregistered receiver ([receiver] is what the app registered). */
     public static synchronized void remove(Object receiver) {
         if (!(receiver instanceof IIntentReceiver)) return;
