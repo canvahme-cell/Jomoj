@@ -41,6 +41,23 @@ object VaultPermissions {
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)),
     )
 
+    fun openUsageAccess(ctx: Context) = start(
+        ctx,
+        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)),
+        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
+    )
+
+    /**
+     * The phone's own place to hide app icons. Android has no public screen for it; vivo keeps
+     * "App encryption and hiding" under Security & privacy, others under the launcher or Privacy.
+     */
+    fun openHideAppsSettings(ctx: Context) = start(
+        ctx,
+        Intent(Settings.ACTION_SECURITY_SETTINGS),
+        Intent(Settings.ACTION_PRIVACY_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+
     private fun start(ctx: Context, vararg intents: Intent?) {
         for (i in intents) {
             if (i == null) continue

@@ -1,5 +1,6 @@
 package com.jomoj.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -27,6 +28,10 @@ data class Clone(
     val inVault: Boolean = false,
     /** Ask for PIN/fingerprint before opening, even outside the Vault. */
     val locked: Boolean = false,
+    /** Seconds after unlock before asking again; [RELOCK_DEFAULT] = Vault default. */
+    @ColumnInfo(defaultValue = "-1") val relockSeconds: Int = RELOCK_DEFAULT,
+    /** Show notifications normally while this clone is unlocked. */
+    @ColumnInfo(defaultValue = "1") val normalWhileUnlocked: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val lastOpenedAt: Long = 0,
 )

@@ -9,12 +9,13 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.core.graphics.drawable.toBitmap
 import com.jomoj.app.R
+import com.jomoj.app.data.VaultApp
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Posts Jomoj's own, content-free notification for a locked phone app ("WhatsApp · New
  * notification") and remembers where the original notification pointed, so that after unlock
- * the user lands in the right chat.
+ * the user lands in the right chat. Each copy of an app (per Android user) is kept apart.
  */
 object VaultNotifier {
     const val CHANNEL = "jomoj_vault_apps"
@@ -23,7 +24,7 @@ object VaultNotifier {
     private val targets = ConcurrentHashMap<String, PendingIntent>()
     private val counts = ConcurrentHashMap<String, Int>()
 
-    private fun idFor(pkg: String) = ID_BASE + (pkg.hashCode() and 0xFFFF)
+    private fun idFor(key: String) = ID_BASE + (key.hashCode() and 0xFFFF)
 
     fun ensureChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -38,21 +39,32 @@ object VaultNotifier {
         }
     }
 
+    /** Label and icon for one copy of an app; the phone's second copy gets its badge and "(2)". */
+    fun labelOf(ctx: Context, pkg: String, userId: Int): String {
+        val pm = ctx.packageManager
+        val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
+        return if (userId == PhoneApps.myUserId) label else ctx.getString(R.string.vault_second_copy, label)
+    }
+
     /**
      * @param newAlert false for silent updates of a notification the user was already told about.
      */
-    fun post(ctx: Context, pkg: String, original: PendingIntent?, newAlert: Boolean) {
+    fun post(ctx: Context, pkg: String, userId: Int, original: PendingIntent?, newAlert: Boolean) {
         ensureChannel(ctx)
-        if (original != null) targets[pkg] = original
-        val count = if (newAlert) counts.merge(pkg, 1, Int::plus) ?: 1 else counts[pkg] ?: 1
-        val pm = ctx.packageManager
-        val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
-        val icon: Bitmap? = runCatching { pm.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull()
+        val key = VaultApp.keyOf(pkg, userId)
+        if (original != null) targets[key] = original
+        val count = if (newAlert) counts.merge(key, 1, Int::plus) ?: 1 else counts[key] ?: 1
+        val inst = runCatching { PhoneApps.find(ctx, pkg, userId) }.getOrNull()
+        val label = labelOf(ctx, pkg, userId)
+        val icon: Bitmap? = runCatching {
+            (inst?.icon ?: ctx.packageManager.getApplicationIcon(pkg)).toBitmap(128, 128)
+        }.getOrNull()
 
         val tap = PendingIntent.getActivity(
-            ctx, idFor(pkg),
+            ctx, idFor(key),
             Intent(ctx, VaultUnlockActivity::class.java)
                 .putExtra(VaultUnlockActivity.EXTRA_PACKAGE, pkg)
+                .putExtra(VaultUnlockActivity.EXTRA_USERS, intArrayOf(userId))
                 .putExtra(VaultUnlockActivity.EXTRA_FROM_NOTIFICATION, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -71,15 +83,16 @@ object VaultNotifier {
             .setShowWhen(true)
             .setContentIntent(tap)
             .build()
-        ctx.getSystemService(NotificationManager::class.java).notify(idFor(pkg), n)
+        ctx.getSystemService(NotificationManager::class.java).notify(idFor(key), n)
     }
 
-    /** Where the last notification of [pkg] wanted to go; consumed by the unlock screen. */
-    fun takeTarget(pkg: String): PendingIntent? = targets.remove(pkg)
+    /** Where the last notification of this copy wanted to go; consumed by the unlock screen. */
+    fun takeTarget(pkg: String, userId: Int): PendingIntent? = targets.remove(VaultApp.keyOf(pkg, userId))
 
-    fun clear(ctx: Context, pkg: String) {
-        counts.remove(pkg)
-        targets.remove(pkg)
-        ctx.getSystemService(NotificationManager::class.java).cancel(idFor(pkg))
+    fun clear(ctx: Context, pkg: String, userId: Int) {
+        val key = VaultApp.keyOf(pkg, userId)
+        counts.remove(key)
+        targets.remove(key)
+        ctx.getSystemService(NotificationManager::class.java).cancel(idFor(key))
     }
 }

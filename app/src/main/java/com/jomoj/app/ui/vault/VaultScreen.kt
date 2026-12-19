@@ -100,9 +100,16 @@ private fun LockedVault(onUnlock: () -> Unit) {
 @Composable
 private fun UnlockedVault(vm: JomojViewModel, settings: Settings, onOpenDetail: (Long) -> Unit, onAddLockedApp: () -> Unit) {
     val clones by vm.clones.collectAsStateWithLifecycle()
-    val lockedSet by vm.lockedApps.collectAsStateWithLifecycle()
-    val locked = remember(lockedSet) { lockedSet.sortedBy { vm.engine.appLabel(it).lowercase() } }
-    val (notifAccess, appLock) = rememberVaultPermissions()
+    val vaultApps by vm.vaultApps.collectAsStateWithLifecycle()
+    val instances = rememberAppInstances() ?: emptyMap()
+    val entries = remember(vaultApps, instances) {
+        vaultApps.sortedWith(compareBy({ (instances[it.key]?.label ?: it.pkg).lowercase() }, { it.userId }))
+    }
+    // Usage access is only needed to tell copies of the same app apart.
+    val needsUsage = remember(entries, instances) {
+        entries.any { e -> instances.values.count { it.pkg == e.pkg } > 1 }
+    }
+    val perms = rememberVaultPermissions()
     val hidden = clones.filter { it.inVault }
     val activity = LocalContext.current as FragmentActivity
     val bioAvailable = Biometrics.isAvailable(activity)
@@ -155,7 +162,7 @@ private fun UnlockedVault(vm: JomojViewModel, settings: Settings, onOpenDetail: 
                 }
             }
         }
-        lockedAppsSection(vm, locked, notifAccess, appLock, onAddLockedApp)
+        lockedAppsSection(vm, entries, instances, perms, needsUsage, onAddLockedApp)
         item { SectionLabel(stringResource(R.string.protection)) }
         item {
             SettingsGroup {

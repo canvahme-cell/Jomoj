@@ -1,48 +1,50 @@
 package com.jomoj.app.security
 
 import android.os.SystemClock
+import com.jomoj.app.data.RELOCK_SCREEN_OFF
 
 /**
- * Which locked phone app (if any) the user has unlocked, and since when they left it.
+ * Which Vault apps are unlocked right now. Keys are per instance ("app:<pkg>:<user>" for phone
+ * apps, "clone:<id>" for Jomoj clones), so unlocking one copy never unlocks another.
  *
- * One app at a time stays unlocked while it is in front. Once another app comes to the
- * front, the auto-lock delay starts; coming back after it (or with "Immediately") asks again.
- * Screen off locks everything.
+ * An unlocked app stays unlocked while it is in front. When another app comes to the front its
+ * relock timer starts; coming back after the timer runs out asks again. Screen off locks all.
  */
 class AppLockState {
-    private var unlockedPkg: String? = null
-    private var leftAt = 0L
+    private class Entry(var leftAt: Long)
+
+    private val unlocked = HashMap<String, Entry>()
 
     @Synchronized
-    fun markUnlocked(pkg: String) {
-        unlockedPkg = pkg
-        leftAt = 0L
+    fun markUnlocked(key: String) {
+        unlocked[key] = Entry(0L)
     }
 
-    /** Called for every app that comes to the front (ignoring Jomoj, System UI and keyboards). */
+    /** Called when the app with [key] (null: some other app) comes to the front. */
     @Synchronized
-    fun onForeground(pkg: String) {
-        val u = unlockedPkg ?: return
-        if (pkg != u && leftAt == 0L) leftAt = SystemClock.elapsedRealtime()
+    fun onForeground(key: String?) {
+        val now = SystemClock.elapsedRealtime()
+        for ((k, e) in unlocked) if (k != key && e.leftAt == 0L) e.leftAt = now
+    }
+
+    /** Checks and, if still valid, keeps the unlock (the app is coming back to the front). */
+    @Synchronized
+    fun resumeIfUnlocked(key: String, relockSeconds: Int): Boolean {
+        val ok = isUnlocked(key, relockSeconds)
+        if (ok) unlocked[key]?.leftAt = 0L else unlocked.remove(key)
+        return ok
+    }
+
+    /** Read-only check, e.g. for notifications. */
+    @Synchronized
+    fun isUnlocked(key: String, relockSeconds: Int): Boolean {
+        val e = unlocked[key] ?: return false
+        if (e.leftAt == 0L) return true
+        if (relockSeconds == RELOCK_SCREEN_OFF) return true
+        if (relockSeconds <= 0) return false
+        return SystemClock.elapsedRealtime() - e.leftAt < relockSeconds * 1000L
     }
 
     @Synchronized
-    fun isUnlocked(pkg: String, autoLockSeconds: Int): Boolean {
-        if (pkg != unlockedPkg) return false
-        if (leftAt == 0L) return true
-        val away = SystemClock.elapsedRealtime() - leftAt
-        return if (autoLockSeconds > 0 && away < autoLockSeconds * 1000L) {
-            leftAt = 0L
-            true
-        } else {
-            unlockedPkg = null
-            false
-        }
-    }
-
-    @Synchronized
-    fun lockAll() {
-        unlockedPkg = null
-        leftAt = 0L
-    }
+    fun lockAll() = unlocked.clear()
 }

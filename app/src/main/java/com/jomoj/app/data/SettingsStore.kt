@@ -37,7 +37,9 @@ class SettingsStore(private val context: Context) {
         val palette = stringPreferencesKey("palette")
         val autoLock = intPreferencesKey("auto_lock_seconds")
         val lockApp = booleanPreferencesKey("lock_app_on_open")
+        /** v1 (packages only, normal user). Migrated into [vaultApps] on first read. */
         val lockedApps = stringSetPreferencesKey("locked_phone_apps")
+        val vaultApps = stringPreferencesKey("vault_apps_v2")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -54,11 +56,24 @@ class SettingsStore(private val context: Context) {
 
     suspend fun current(): Settings = settings.first()
 
-    /** Packages of real (installed) phone apps kept in the Vault: locked + notifications masked. */
-    val lockedApps: Flow<Set<String>> = context.dataStore.data.map { it[K.lockedApps] ?: emptySet() }
+    /** Phone-app instances kept in the Vault (each instance separately). */
+    val vaultApps: Flow<List<VaultApp>> = context.dataStore.data.map { p ->
+        p[K.vaultApps]?.let { VaultApp.decode(it) }
+            ?: (p[K.lockedApps] ?: emptySet()).map { VaultApp(pkg = it, userId = 0) }
+    }
 
-    suspend fun addLockedApp(pkg: String) = context.dataStore.edit { it[K.lockedApps] = (it[K.lockedApps] ?: emptySet()) + pkg }
-    suspend fun removeLockedApp(pkg: String) = context.dataStore.edit { it[K.lockedApps] = (it[K.lockedApps] ?: emptySet()) - pkg }
+    private suspend fun editVaultApps(change: (List<VaultApp>) -> List<VaultApp>) = context.dataStore.edit { p ->
+        val current = p[K.vaultApps]?.let { VaultApp.decode(it) }
+            ?: (p[K.lockedApps] ?: emptySet()).map { VaultApp(pkg = it, userId = 0) }
+        p[K.vaultApps] = VaultApp.encode(change(current))
+        p.remove(K.lockedApps)
+    }
+
+    suspend fun putVaultApp(app: VaultApp) = editVaultApps { list ->
+        if (list.any { it.key == app.key }) list.map { if (it.key == app.key) app else it } else list + app
+    }
+
+    suspend fun removeVaultApp(key: String) = editVaultApps { list -> list.filterNot { it.key == key } }
 
     suspend fun setPinHash(hash: String) = context.dataStore.edit { it[K.pin] = hash }
     suspend fun setBiometric(enabled: Boolean) = context.dataStore.edit { it[K.bio] = enabled }

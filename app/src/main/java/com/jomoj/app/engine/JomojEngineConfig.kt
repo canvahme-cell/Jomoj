@@ -26,7 +26,9 @@ class JomojEngineConfig(private val context: Context) : ClientConfiguration() {
     /** Runs in the ":black" process for every notification a clone posts. */
     override fun onPostNotification(packageName: String, userId: Int, id: Int, notification: Notification): Notification? {
         val policy = ClonePolicyFile.get(context, packageName, userId) ?: return notification
-        var n = when (policy.mode) {
+        // Vault: while the clone is unlocked its notifications show normally.
+        val unlocked = policy.normalWhileUnlocked && ClonePolicyFile.isUnlocked(context, packageName, userId)
+        var n = when (if (unlocked) NotificationMode.FULL else policy.mode) {
             NotificationMode.NONE -> return null
             NotificationMode.GENERIC -> generic(notification, policy.label, policy.color)
             NotificationMode.FULL -> notification.also {

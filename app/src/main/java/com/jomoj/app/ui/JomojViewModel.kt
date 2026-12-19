@@ -8,6 +8,10 @@ import com.jomoj.app.container
 import com.jomoj.app.data.Clone
 import com.jomoj.app.data.Palette
 import com.jomoj.app.data.Settings
+import com.jomoj.app.data.VaultApp
+import com.jomoj.app.data.VaultNotif
+import com.jomoj.app.data.toCloneMode
+import com.jomoj.app.vault.PhoneApps
 import com.jomoj.app.data.SettingsStore
 import com.jomoj.app.engine.EngineResult
 import com.jomoj.app.engine.InstalledApp
@@ -32,9 +36,6 @@ class JomojViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val unlocked: StateFlow<Boolean> = c.lock.unlocked
 
-    /** Real phone apps kept in the Vault (locked, notifications masked). */
-    val lockedApps: StateFlow<Set<String>> = c.settings.lockedApps
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _apps = MutableStateFlow<List<InstalledApp>?>(null)
     val apps: StateFlow<List<InstalledApp>?> = _apps.asStateFlow()
@@ -72,7 +73,7 @@ class JomojViewModel(app: Application) : AndroidViewModel(app) {
             }
             toast(str(R.string.opening, "${engine.appLabel(clone.packageName)} · ${clone.displayName}"))
             when (val r = engine.launch(clone.packageName, clone.engineUserId)) {
-                EngineResult.Ok -> c.repository.markOpened(clone)
+                EngineResult.Ok -> { c.onCloneOpened(clone); c.repository.markOpened(clone) }
                 is EngineResult.Error -> toast(str(R.string.open_failed, r.message))
             }
         }
@@ -83,25 +84,35 @@ class JomojViewModel(app: Application) : AndroidViewModel(app) {
     fun stop(clone: Clone) = viewModelScope.launch { engine.stop(clone.packageName, clone.engineUserId); toast(str(R.string.stopped)) }
     fun clearData(clone: Clone) = viewModelScope.launch { engine.clearData(clone.packageName, clone.engineUserId); toast(str(R.string.data_cleared)) }
 
-    // --- vault: phone apps ---
-    fun addLockedApp(app: InstalledApp) = viewModelScope.launch {
-        c.settings.addLockedApp(app.packageName)
-        toast(str(R.string.locked_app_added, app.label))
+    // --- vault: phone apps (each copy separately) ---
+    val vaultApps: StateFlow<List<VaultApp>> = c.settings.vaultApps
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun putVaultApp(app: VaultApp) = viewModelScope.launch { c.settings.putVaultApp(app) }
+
+    fun addVaultApp(app: VaultApp, label: String) = viewModelScope.launch {
+        c.settings.putVaultApp(app)
+        toast(str(R.string.locked_app_added, label))
     }
 
-    fun removeLockedApp(pkg: String) = viewModelScope.launch {
-        c.settings.removeLockedApp(pkg)
-        VaultNotifier.clear(getApplication(), pkg)
-        toast(str(R.string.locked_app_removed, engine.appLabel(pkg)))
+    fun removeVaultApp(app: VaultApp, label: String) = viewModelScope.launch {
+        c.settings.removeVaultApp(app.key)
+        VaultNotifier.clear(getApplication(), app.pkg, app.userId)
+        toast(str(R.string.locked_app_removed, label))
     }
 
-    /** Opens a locked phone app from inside the (already unlocked) Vault. */
-    fun openLockedApp(pkg: String) {
-        val app = getApplication<Application>()
-        val launch = app.packageManager.getLaunchIntentForPackage(pkg) ?: run { toast(str(R.string.original_missing)); return }
-        c.appLock.markUnlocked(pkg)
-        VaultNotifier.clear(app, pkg)
-        app.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    /** Opens a Vault phone app from inside the (already unlocked) Vault. */
+    fun openVaultApp(app: VaultApp) {
+        val ctx = getApplication<Application>()
+        c.appLock.markUnlocked(app.key)
+        VaultNotifier.clear(ctx, app.pkg, app.userId)
+        if (!PhoneApps.open(ctx, app.pkg, app.userId)) toast(str(R.string.original_missing))
+    }
+
+    /** Puts a Jomoj clone in the Vault with the chosen lock / hide / notification options. */
+    fun addCloneToVault(clone: Clone, hide: Boolean, notif: VaultNotif) = viewModelScope.launch {
+        c.repository.update(clone.copy(locked = true, inVault = hide, notificationMode = notif.toCloneMode()))
+        toast(str(R.string.locked_app_added, "${engine.appLabel(clone.packageName)} · ${clone.displayName}"))
     }
 
     // --- security ---

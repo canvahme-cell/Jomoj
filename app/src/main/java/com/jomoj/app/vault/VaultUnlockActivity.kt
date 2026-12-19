@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
 import com.jomoj.app.R
 import com.jomoj.app.container
+import com.jomoj.app.data.VaultApp
 import com.jomoj.app.security.PinHasher
 import com.jomoj.app.ui.LocaleHelper
 import com.jomoj.app.ui.lock.PinEntry
@@ -45,12 +46,12 @@ class VaultUnlockActivity : FragmentActivity() {
     private fun render(intent: Intent) {
         val pkg = intent.getStringExtra(EXTRA_PACKAGE)
         if (pkg == null) { finish(); return }
+        val users = intent.getIntArrayExtra(EXTRA_USERS)?.takeIf { it.isNotEmpty() } ?: intArrayOf(PhoneApps.myUserId)
         val fromNotification = intent.getBooleanExtra(EXTRA_FROM_NOTIFICATION, false)
         val c = container
         // Read fresh: on a cold start the cached snapshot may not be loaded yet.
         val settings = runBlocking { c.settings.current() }
-        val pm = packageManager
-        val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
+        val label = VaultNotifier.labelOf(this, pkg, users.singleOrNull() ?: PhoneApps.myUserId)
         setContent {
             JomojTheme(settings.palette) {
                 PinEntry(
@@ -60,31 +61,26 @@ class VaultUnlockActivity : FragmentActivity() {
                     verify = { PinHasher.verify(it, settings.pinHash) },
                     onFailure = { c.lock.registerFailure() },
                     lockoutRemaining = { c.lock.lockoutRemaining() },
-                    onSuccess = { onUnlocked(pkg, fromNotification) },
+                    onSuccess = { onUnlocked(pkg, users, fromNotification) },
                     onCancel = { cancel(fromNotification) },
                 )
             }
         }
     }
 
-    private fun onUnlocked(pkg: String, fromNotification: Boolean) {
+    private fun onUnlocked(pkg: String, users: IntArray, fromNotification: Boolean) {
         val c = container
-        c.appLock.markUnlocked(pkg)
-        val target = VaultNotifier.takeTarget(pkg)
-        VaultNotifier.clear(this, pkg)
+        users.forEach { c.appLock.markUnlocked(VaultApp.keyOf(pkg, it)) }
         if (fromNotification) {
-            if (target == null || !sendTarget(target)) {
-                pm().getLaunchIntentForPackage(pkg)?.let {
-                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
+            val user = users.first()
+            val target = VaultNotifier.takeTarget(pkg, user)
+            if (target == null || !sendTarget(target)) PhoneApps.open(this, pkg, user)
         }
+        users.forEach { VaultNotifier.clear(this, pkg, it) }
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
     }
-
-    private fun pm() = packageManager
 
     private fun sendTarget(target: android.app.PendingIntent): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= 34) {
@@ -107,11 +103,14 @@ class VaultUnlockActivity : FragmentActivity() {
     companion object {
         const val EXTRA_PACKAGE = "vault_package"
         const val EXTRA_FROM_NOTIFICATION = "vault_from_notification"
+        /** Android users of the copies this unlock covers. */
+        const val EXTRA_USERS = "vault_users"
 
-        fun gate(ctx: Context, pkg: String) {
+        fun gate(ctx: Context, pkg: String, users: List<Int>) {
             ctx.startActivity(
                 Intent(ctx, VaultUnlockActivity::class.java)
                     .putExtra(EXTRA_PACKAGE, pkg)
+                    .putExtra(EXTRA_USERS, users.toIntArray())
                     .addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
                             Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_SINGLE_TOP

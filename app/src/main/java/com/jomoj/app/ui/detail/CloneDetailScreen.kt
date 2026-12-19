@@ -1,5 +1,9 @@
 package com.jomoj.app.ui.detail
 
+import com.jomoj.app.ui.vault.relockLabel
+import com.jomoj.app.data.RelockChoices
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -174,6 +178,21 @@ fun CloneDetailScreen(vm: JomojViewModel, id: Long, snackbar: SnackbarHostState,
                         val ok = ShortcutHelper.requestPin(context, c, appLabel)
                         vm.message(context.getString(if (ok) R.string.shortcut_added else R.string.shortcut_unsupported))
                     }) { Text(stringResource(R.string.add), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
+            }
+
+            if (c.locked || c.inVault) {
+                SectionLabel(stringResource(R.string.relock_title))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RelockChoices.forEach { secs ->
+                        FilterChip(selected = c.relockSeconds == secs, onClick = { save(c.copy(relockSeconds = secs)) },
+                            label = { Text(relockLabel(secs)) })
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                SettingsGroup {
+                    SwitchRow(stringResource(R.string.vnotif_unlocked), stringResource(R.string.vnotif_unlocked_sub), Icons.Outlined.Notifications,
+                        c.normalWhileUnlocked) { save(c.copy(normalWhileUnlocked = it)) }
+                }
             }
 
             SectionLabel(appLabel)

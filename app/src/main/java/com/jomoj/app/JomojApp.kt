@@ -7,7 +7,13 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.jomoj.app.data.AppDatabase
 import com.jomoj.app.data.CloneRepository
+import com.jomoj.app.data.Clone
+import com.jomoj.app.data.ClonePolicyFile
+import com.jomoj.app.data.RELOCK_DEFAULT
+import com.jomoj.app.data.RELOCK_SCREEN_OFF
+import com.jomoj.app.data.cloneLockKey
 import com.jomoj.app.data.Settings
+import com.jomoj.app.data.VaultApp
 import com.jomoj.app.data.SettingsStore
 import com.jomoj.app.engine.CloneEngine
 import com.jomoj.app.engine.JomojEngineConfig
@@ -54,7 +60,7 @@ class JomojApp : Application() {
     }
 }
 
-class AppContainer(app: Application) {
+class AppContainer(private val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val engine = CloneEngine(app)
     val database = AppDatabase.create(app)
@@ -66,11 +72,29 @@ class AppContainer(app: Application) {
     val settingsNow: StateFlow<Settings> = settings.settings.stateIn(scope, SharingStarted.Eagerly, Settings())
     val appLock = AppLockState()
 
-    @Volatile private var lockedCache: Set<String>? = null
-    init { scope.launch { settings.lockedApps.collect { lockedCache = it } } }
+    @Volatile private var vaultCache: List<VaultApp>? = null
+    init { scope.launch { settings.vaultApps.collect { vaultCache = it } } }
 
-    /** Locked phone apps, read synchronously; blocks briefly only before the first DataStore read. */
-    fun lockedAppsNow(): Set<String> = lockedCache ?: runBlocking { settings.lockedApps.first() }
+    /** Phone-app Vault entries, read synchronously; blocks briefly only before the first read. */
+    fun vaultAppsNow(): List<VaultApp> = vaultCache ?: runBlocking { settings.vaultApps.first() }
+
+    /** Seconds before asking again, resolving "Vault default" to the auto-lock setting. */
+    fun relockSeconds(choice: Int): Int = if (choice == RELOCK_DEFAULT) settingsNow.value.autoLockSeconds else choice
+
+    /** Whether opening [clone] needs PIN/fingerprint now (its own "ask again after" timer). */
+    fun cloneNeedsUnlock(clone: Clone): Boolean =
+        (clone.locked || clone.inVault) && !appLock.resumeIfUnlocked(cloneLockKey(clone.id), relockSeconds(clone.relockSeconds))
+
+    /**
+     * Called when a clone is opened after unlock (or without a lock). Its notifications then
+     * show normally for its "ask again after" time (at least 2 minutes; screen off ends it).
+     */
+    fun onCloneOpened(clone: Clone) {
+        appLock.markUnlocked(cloneLockKey(clone.id))
+        val secs = relockSeconds(clone.relockSeconds)
+        val window = if (secs == RELOCK_SCREEN_OFF) 12 * 3600 else maxOf(secs, 120)
+        ClonePolicyFile.markUnlocked(app, clone.packageName, clone.engineUserId, System.currentTimeMillis() + window * 1000L)
+    }
 }
 
 val Context.container: AppContainer

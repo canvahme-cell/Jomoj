@@ -20,6 +20,7 @@ data class ClonePolicy(
     val mode: NotificationMode,
     val muted: Boolean,
     val hidden: Boolean,
+    val normalWhileUnlocked: Boolean = true,
 )
 
 object ClonePolicyFile {
@@ -42,6 +43,7 @@ object ClonePolicyFile {
                 put("mode", c.notificationMode.name)
                 put("muted", c.muted)
                 put("hidden", c.inVault)
+                put("normalUnlocked", c.normalWhileUnlocked)
             })
         }
         val target = file(context)
@@ -74,9 +76,37 @@ object ClonePolicyFile {
                 mode = runCatching { NotificationMode.valueOf(o.getString("mode")) }.getOrDefault(NotificationMode.FULL),
                 muted = o.optBoolean("muted"),
                 hidden = o.optBoolean("hidden"),
+                normalWhileUnlocked = o.optBoolean("normalUnlocked", true),
             )
             out[key(p.packageName, p.userId)] = p
         }
         return out
+    }
+
+    // --- unlock state, written by the main process, read by the engine process ---
+    private const val UNLOCKS = "clone_unlocks.json"
+
+    /** Marks a clone unlocked until [untilMs] (wall clock), so its notifications show normally. */
+    fun markUnlocked(context: Context, pkg: String, userId: Int, untilMs: Long) = editUnlocks(context) {
+        it.put(key(pkg, userId), untilMs)
+    }
+
+    fun clearUnlocks(context: Context) = editUnlocks(context) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } }
+
+    fun isUnlocked(context: Context, pkg: String, userId: Int): Boolean {
+        val f = File(context.filesDir, UNLOCKS)
+        if (!f.exists()) return false
+        val until = runCatching { JSONObject(f.readText()).optLong(key(pkg, userId), 0L) }.getOrDefault(0L)
+        return System.currentTimeMillis() < until
+    }
+
+    @Synchronized
+    private fun editUnlocks(context: Context, change: (JSONObject) -> Unit) {
+        val f = File(context.filesDir, UNLOCKS)
+        val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
+        change(o)
+        val tmp = File(context.filesDir, "$UNLOCKS.tmp")
+        tmp.writeText(o.toString())
+        tmp.renameTo(f)
     }
 }
