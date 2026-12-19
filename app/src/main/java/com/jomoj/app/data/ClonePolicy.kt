@@ -21,6 +21,9 @@ data class ClonePolicy(
     val muted: Boolean,
     val hidden: Boolean,
     val normalWhileUnlocked: Boolean = true,
+    /** Opening needs PIN/fingerprint (locked or in the Vault); notification taps go through the gate. */
+    val locked: Boolean = false,
+    val cloneId: Long = -1,
 )
 
 object ClonePolicyFile {
@@ -44,6 +47,8 @@ object ClonePolicyFile {
                 put("muted", c.muted)
                 put("hidden", c.inVault)
                 put("normalUnlocked", c.normalWhileUnlocked)
+                put("locked", c.locked || c.inVault)
+                put("id", c.id)
             })
         }
         val target = file(context)
@@ -77,6 +82,9 @@ object ClonePolicyFile {
                 muted = o.optBoolean("muted"),
                 hidden = o.optBoolean("hidden"),
                 normalWhileUnlocked = o.optBoolean("normalUnlocked", true),
+                // Older files have no "locked": treat Vault clones as locked (safe side).
+                locked = o.optBoolean("locked", o.optBoolean("hidden")),
+                cloneId = o.optLong("id", -1),
             )
             out[key(p.packageName, p.userId)] = p
         }

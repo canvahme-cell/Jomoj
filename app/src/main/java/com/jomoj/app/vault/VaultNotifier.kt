@@ -46,10 +46,23 @@ object VaultNotifier {
         return if (userId == PhoneApps.myUserId) label else ctx.getString(R.string.vault_second_copy, label)
     }
 
+    /** Sender and message copied from the app's notification (NORMAL mode of a locked app). */
+    data class Content(val title: CharSequence?, val text: CharSequence?) {
+        companion object {
+            fun of(n: Notification): Content? {
+                val e = n.extras ?: return null
+                val title = e.getCharSequence(Notification.EXTRA_TITLE)
+                val text = e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT)
+                return if (title == null && text == null) null else Content(title, text)
+            }
+        }
+    }
+
     /**
      * @param newAlert false for silent updates of a notification the user was already told about.
+     * @param content shown instead of "New notification" when not null.
      */
-    fun post(ctx: Context, pkg: String, userId: Int, original: PendingIntent?, newAlert: Boolean) {
+    fun post(ctx: Context, pkg: String, userId: Int, original: PendingIntent?, newAlert: Boolean, content: Content? = null) {
         ensureChannel(ctx)
         val key = VaultApp.keyOf(pkg, userId)
         if (original != null) targets[key] = original
@@ -69,15 +82,37 @@ object VaultNotifier {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = if (count > 1) ctx.getString(R.string.vault_notif_many, count) else ctx.getString(R.string.vault_notif_one)
+        val generic = if (count > 1) ctx.getString(R.string.vault_notif_many, count) else ctx.getString(R.string.vault_notif_one)
+        val title: CharSequence = content?.title ?: label
+        val text: CharSequence = content?.text ?: generic
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .apply { if (icon != null) setLargeIcon(icon) }
-            .setContentTitle(label)
+            .setContentTitle(title)
             .setContentText(text)
+            .apply {
+                if (content != null) {
+                    setSubText(label)
+                    setStyle(Notification.BigTextStyle().bigText(text))
+                }
+            }
             .setNumber(count)
             .setCategory(Notification.CATEGORY_MESSAGE)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .apply {
+                if (content != null) {
+                    // On the lock screen only "App · New notification" is shown, not the message.
+                    setVisibility(Notification.VISIBILITY_PRIVATE)
+                    setPublicVersion(
+                        Notification.Builder(ctx, CHANNEL)
+                            .setSmallIcon(R.drawable.ic_notification)
+                            .setContentTitle(label)
+                            .setContentText(generic)
+                            .build()
+                    )
+                } else {
+                    setVisibility(Notification.VISIBILITY_PUBLIC)
+                }
+            }
             .setOnlyAlertOnce(!newAlert)
             .setAutoCancel(true)
             .setShowWhen(true)

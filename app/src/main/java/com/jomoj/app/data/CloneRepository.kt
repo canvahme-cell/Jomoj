@@ -25,6 +25,10 @@ class CloneRepository(
     fun clone(id: Long): Flow<Clone?> = dao.observe(id)
     suspend fun get(id: Long): Clone? = dao.get(id)
 
+    /** The clone running as engine user [userId] of [packageName], if any. */
+    suspend fun find(packageName: String, userId: Int): Clone? =
+        dao.all().firstOrNull { it.packageName == packageName && it.engineUserId == userId }
+
     /** Creates a new, independent clone of [packageName]. There is no limit. */
     suspend fun create(packageName: String, name: String? = null): Result<Clone> {
         // Engine user ids start at 1; each clone gets its own.

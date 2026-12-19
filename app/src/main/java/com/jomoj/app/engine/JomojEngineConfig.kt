@@ -8,6 +8,7 @@ import android.os.Build
 import com.jomoj.app.R
 import com.jomoj.app.data.ClonePolicyFile
 import com.jomoj.app.data.NotificationMode
+import com.jomoj.app.vault.CloneUnlockActivity
 import top.niunaijun.blackbox.app.configuration.ClientConfiguration
 import java.io.File
 
@@ -38,6 +39,26 @@ class JomojEngineConfig(private val context: Context) : ClientConfiguration() {
             }
         }
         if (policy.muted) n = silence(n)
+        // Vault: a locked clone must never open straight from its notification.
+        if (policy.locked) n = protect(n, packageName, userId, id)
+        return n
+    }
+
+    /**
+     * Sends every tap on a locked clone's notification through Jomoj's unlock screen. The
+     * clone's own tap action is handed to that screen and only sent after PIN/fingerprint.
+     * Actions that could open the app are dropped; reply actions (they open nothing) stay.
+     * Incoming-call screens are kept so calls can still be answered.
+     */
+    private fun protect(n: Notification, packageName: String, userId: Int, id: Int): Notification {
+        val requestCode = (packageName.hashCode() * 31 + userId) * 31 + id
+        n.contentIntent = CloneUnlockActivity.pendingIntent(context, packageName, userId, requestCode, n.contentIntent)
+        if (n.category != Notification.CATEGORY_CALL) n.fullScreenIntent = null
+        n.actions = n.actions?.filter { a -> !a.remoteInputs.isNullOrEmpty() }?.toTypedArray()
+        if (Build.VERSION.SDK_INT >= 29) runCatching {
+            // A bubble would open the chat without unlock.
+            Notification::class.java.getDeclaredField("mBubbleMetadata").apply { isAccessible = true }.set(n, null)
+        }
         return n
     }
 

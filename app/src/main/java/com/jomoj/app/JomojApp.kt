@@ -19,6 +19,7 @@ import com.jomoj.app.engine.CloneEngine
 import com.jomoj.app.engine.JomojEngineConfig
 import com.jomoj.app.security.AppLockState
 import com.jomoj.app.security.LockManager
+import com.jomoj.app.vault.VaultNotificationListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -73,7 +74,15 @@ class AppContainer(private val app: Application) {
     val appLock = AppLockState()
 
     @Volatile private var vaultCache: List<VaultApp>? = null
-    init { scope.launch { settings.vaultApps.collect { vaultCache = it } } }
+    init {
+        scope.launch {
+            settings.vaultApps.collect {
+                vaultCache = it
+                // A newly locked app may already have notifications in the shade.
+                VaultNotificationListener.requestRescan()
+            }
+        }
+    }
 
     /** Phone-app Vault entries, read synchronously; blocks briefly only before the first read. */
     fun vaultAppsNow(): List<VaultApp> = vaultCache ?: runBlocking { settings.vaultApps.first() }

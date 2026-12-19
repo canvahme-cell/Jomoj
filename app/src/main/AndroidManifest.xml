@@ -50,6 +50,15 @@
         </activity>
 
         <!-- Vault for phone apps: unlock screen shown in front of a locked app. -->
+        <!-- Unlock screen for taps on a locked clone's notification (opened only by Jomoj's own PendingIntent). -->
+        <activity
+            android:name=".vault.CloneUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.jomoj.app.clonelock"
+            android:theme="@style/Theme.Jomoj.Translucent" />
+
         <activity
             android:name=".vault.VaultUnlockActivity"
             android:exported="false"
